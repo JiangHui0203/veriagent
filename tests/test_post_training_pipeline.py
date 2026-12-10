@@ -11,6 +11,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from veriagent.data_agent.db import DEFAULT_DATABASE_PATH
+from veriagent.post_training.contamination import FROZEN_CATALOG
 from veriagent.post_training.pipeline import CONFIG, MODELS, ROOT, SCRIPTS
 from veriagent.post_training.traces import DATASET_INFO
 from veriagent.scripts.data_agent.benchmark_runner import load_model_configs, model_config_to_llm_config
@@ -124,16 +126,25 @@ def test_standalone_server_base_and_adapter_args(tmp_path):
     assert adapter[adapter.index("--lora-modules") + 1:] == ["qwen3-8b-sft=/adapter one"]
 
 
+@pytest.mark.skipif(
+    not (DEFAULT_DATABASE_PATH.exists() and FROZEN_CATALOG.exists()),
+    reason="Requires local Olist DuckDB and frozen catalog",
+)
 def test_dry_run_and_empty_preferences(dataset, tmp_path):
     dest = tmp_path / "run"
+    env = dict(os.environ, VERIAGENT_PYTHON=sys.executable)
     command = [SCRIPTS / "run_post_training.sh", "--dataset-dir", dataset, "--gpus", "0", "--run-dir", dest, "--dry-run"]
-    preflight = subprocess.run(command, capture_output=True, text=True, check=True)
+    preflight = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
     assert "Benchmark samples per model: 88" in preflight.stdout and not dest.exists()
     (dataset / "dpo_train.json").write_text("[]")
-    failed = subprocess.run(command, capture_output=True, text=True)
+    failed = subprocess.run(command, env=env, capture_output=True, text=True)
     assert failed.returncode and "nonempty" in failed.stderr and not dest.exists()
 
 
+@pytest.mark.skipif(
+    not (DEFAULT_DATABASE_PATH.exists() and FROZEN_CATALOG.exists()),
+    reason="Requires local Olist DuckDB and frozen catalog",
+)
 @pytest.mark.parametrize(("profile_args", "template_suffix"), [
     ((), ""), (("--profile", "a100"), "_a100"),
 ], ids=["default-4090", "a100"])
@@ -191,8 +202,8 @@ HTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     dest, routes = tmp_path / "run with spaces", tmp_path / "routes"
-    env = dict(os.environ, VLLM_API_KEY="test-local", LLAMAFACTORY_CLI=trainer, VLLM_BIN=vllm,
-               ROUTES_LOG=str(routes), TEST_MODEL_LEN="4096" if profile_args else "8192")
+    env = dict(os.environ, VERIAGENT_PYTHON=sys.executable, VLLM_API_KEY="test-local", LLAMAFACTORY_CLI=trainer,
+               VLLM_BIN=vllm, ROUTES_LOG=str(routes), TEST_MODEL_LEN="4096" if profile_args else "8192")
     subprocess.run([SCRIPTS / "run_post_training.sh", *profile_args, "--model", "example/Local-Qwen", "--dataset-dir", dataset,
                     "--run-dir", dest, "--gpus", "2,3", "--port", str(port), "--limit", "1",
                     "--startup-timeout", "15"], env=env, cwd=tmp_path, check=True, timeout=60)

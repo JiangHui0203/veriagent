@@ -13,9 +13,14 @@ from veriagent.data_agent.tools.sql_executor import execute_sql
 from veriagent.evaluation.extended_catalog import load_extended_references, load_extended_tasks
 from veriagent.post_training import sample_teacher
 from veriagent.post_training.build_dataset import main
+from veriagent.post_training.contamination import FROZEN_CATALOG
 from veriagent.post_training.synthesis import write_catalog
 
 
+@pytest.mark.skipif(
+    not (DEFAULT_DATABASE_PATH.exists() and FROZEN_CATALOG.exists()),
+    reason="Requires local Olist DuckDB and frozen catalog",
+)
 def test_revision_keeps_other_slots_and_separates_both_controls(tmp_path):
     old = tmp_path / "old"
     old.mkdir()

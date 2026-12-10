@@ -55,6 +55,10 @@ def test_v2_training_and_serving_contracts(tmp_path):
             check_cards([{"id": BASE, "max_model_len": length}], [BASE])
 
 
+@pytest.mark.skipif(
+    not DEFAULT_DATABASE_PATH.exists(),
+    reason="Requires local Olist DuckDB (datasets/olistbr/ecommerce.duckdb)",
+)
 def test_targeted_templates_execute_and_direct_detail_join_is_distinguishable():
     window = ("SP", "2017-05-01", "2017-06-01", "2017-07-01")
     for i in range(5):

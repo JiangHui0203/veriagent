@@ -20,8 +20,8 @@
 | **2. LLM-as-a-Judge 校准** | CoT-First 三维单点评分 + 88 对 × 双向换序（A/B & B/A） | 单点阈值 3.5 → 4.5 时 Cohen's κ **`0.615 → 0.726`**；成对换序位置敏感率 **10.2%**（9/88），对称裁决消除顺序摆动 | [单点校准](reports/judge_pointwise_calibration.md) · [成对换序](reports/judge_pairwise_calibration.md) |
 | **3. MCP 原生工具调用** | 独立 stdio MCP Server（4 常驻只读工具），10 题子集 | 工具调用成功率 **48/48**、参数幻觉 **0/48**、应拒 **2/2**，端到端通过 7/10 | [10 题对比](docs/tool_calling_smoke.md) |
 | **4. 本地混合 RAG 归因** | 57 条指标知识库（BM25 + 字符二元组余弦），20 题子集 | 首次 **Recall@5 = 93.75%**，端到端 14/20；将失败明确拆分为检索缺口（2）与召回齐全后生成失败（4） | [RAG 评测](docs/metric_rag_evaluation.md) |
-| **5. 二期以评促训（A100）** | `Qwen3-8B` LoRA SFT + DPO，420 道独立去污染题蒸馏，冻结 88 题同轮配对 | v1：Base 28 → SFT 36 → DPO 40；v2 定稿 **`SFT-v2`：28/88（31.8%）→ 44/88（50.0%**，SQL 报错率 27.1% → **5.7%**，Holm `p=0.0046`）；DPO-v2 41/88（−3，`p=0.607`） | [v2 榜单](reports/post_training_v2_leaderboard.md) · [完整复盘](docs/post_training_report.md) |
-| **6. Harness v3 可验证交付** | `sqlglot` AST + DuckDB 探针回执，SFT-v2 88 题离线回执与 `n=1` 路由回放 | 离线回执 AST 覆盖 **72/73** 有 SQL 题（98.63%）；历史 `1/1` 分流绿/黄/红 54/25/9，仅将 **25 道黄灯（28.41%）**离线升级 DeepSeek-v2 即达 **59/88（67.05%**，+15/−0，`p=6.10e-5`） | [回执样例](reports/harness_v3_offline_receipt_preview.md) · [历史回放](reports/harness_v3_historical_n1_evaluation.md) |
+| **5. 二期以评促训（A100）** | `Qwen3-8B` LoRA SFT + DPO，420 道独立去污染题蒸馏，冻结 88 题同轮配对 | v1：Base 28 → SFT 36 → DPO 40；v2 定稿 `SFT-v2`：**28/88（31.8%）→ 44/88（50.0%）**，SQL 报错率 27.1% → **5.7%**（Holm `p=0.0046`）；DPO-v2 41/88（−3，`p=0.607`） | [v2 榜单](reports/post_training_v2_leaderboard.md) · [完整复盘](docs/post_training_report.md) |
+| **6. Harness v3 可验证交付** | `sqlglot` AST + DuckDB 探针回执，SFT-v2 88 题离线回执与 `n=1` 路由回放 | 离线回执 AST 覆盖 **72/73** 有 SQL 题（98.63%）；历史 `1/1` 分流绿/黄/红 54/25/9，仅将 **25 道黄灯**（28.41%）离线升级 DeepSeek-v2 即达 **59/88（67.05%）**（+15/−0，`p=6.10e-5`） | [回执样例](reports/harness_v3_offline_receipt_preview.md) · [历史回放](reports/harness_v3_historical_n1_evaluation.md) |
 
 ---
 
@@ -79,7 +79,7 @@ SFT-v2 达到 50.0% 后，剩余错题高度集中于 33 道“可执行但口�
 
 ![Harness v3 Pareto](assets/harness_v3_pareto.png)
 
-- **已验证（本地离线回放）**：SFT-v2 全量 88 份结构化回执 `sqlglot` 解析成功率 **72/73（98.63%）**；历史 `n=1` 分流下，将 25 道黄灯（28.41%）离线升级给同题历史 DeepSeek-v2 后全集 E2E 跃升至 **59/88（67.05%，修复 15 / 退化 0，McNemar `p=6.10e-5`）**，与 SFT-v2、DeepSeek-v2 共同构成帕累托前沿。
+- **已验证（本地离线回放）**：SFT-v2 全量 88 份结构化回执 `sqlglot` 解析成功率 **72/73（98.63%）**；历史 `n=1` 分流下，将 25 道黄灯（28.41%）离线升级给同题历史 DeepSeek-v2 后全集 E2E 跃升至 **59/88（67.05%）**（修复 15 / 退化 0，McNemar `p=6.10e-5`），与 SFT-v2、DeepSeek-v2 共同构成帕累托前沿。
 - **诚实边界（待实卡验证）**：单路 `n=1` 绿灯静默翻车率仍高达 29.55%（26/88）。单卡 A100 的 `n=5, T=0.6` 多路执行投票、5/5·4/5·3/5 阈值扫描及在线升级脚本（[`scripts/data_agent/run_harness_v3_a100.sh`](scripts/data_agent/run_harness_v3_a100.sh)）已完备并通过单测，待上卡跑完后补充多路投票对静默翻车率的实际压降数据。
 
 ---

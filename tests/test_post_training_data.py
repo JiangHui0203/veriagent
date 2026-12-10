@@ -20,6 +20,11 @@ from veriagent.post_training.contamination import FROZEN_CATALOG, ContaminationF
 from veriagent.post_training.synthesis import write_catalog
 from veriagent.scripts.data_agent.benchmark_runner import run_single_task
 
+pytestmark = pytest.mark.skipif(
+    not FROZEN_CATALOG.exists(),
+    reason="Requires local frozen catalog (results/extended_catalog_v1)",
+)
+
 
 @pytest.fixture(scope="module")
 def frozen():
@@ -83,6 +88,10 @@ def test_modified_frozen_catalog_is_not_used(tmp_path):
         load_test_tasks(catalog)
 
 
+@pytest.mark.skipif(
+    not DEFAULT_DATABASE_PATH.exists(),
+    reason="Requires local Olist DuckDB (datasets/olistbr/ecommerce.duckdb)",
+)
 def test_30_training_tasks_use_all_six_tables_and_real_dates(tmp_path, frozen):
     catalog = tmp_path / "catalog"
     stats = main(["--mode", "template_synth", "--num-samples", "30", "--output-dir", str(catalog)])

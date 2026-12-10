@@ -28,7 +28,8 @@ packages = [
   "veriagent.controller", "veriagent.data_agent", "veriagent.data_agent.llm",
   "veriagent.data_agent.harness", "veriagent.data_agent.memory", "veriagent.data_agent.runner", "veriagent.data_agent.tools",
   "veriagent.data_agent.trace", "veriagent.evaluation", "veriagent.faults", "veriagent.llm",
-  "veriagent.mcp_server", "veriagent.planner", "veriagent.retrieval", "veriagent.runner", "veriagent.scripts",
+  "veriagent.llm_judge", "veriagent.mcp_server", "veriagent.planner", "veriagent.post_training",
+  "veriagent.retrieval", "veriagent.runner", "veriagent.scripts",
   "veriagent.scripts.data_agent", "veriagent.sft", "veriagent.state", "veriagent.tools",
 ]
 
