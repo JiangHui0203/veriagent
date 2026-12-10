@@ -133,7 +133,7 @@ def build(output: Path):
     assets = output / "material_source"
     assets.mkdir()
     for f in (Path(__file__), Path(materials.__file__), ROOT/"evaluation/payment_scoring.py",
-              ROOT/"evaluation/semantic_fixtures.py", ROOT/"docs/payment_qualification_contract_plan.md"):
+              ROOT/"evaluation/semantic_fixtures.py", ROOT/"docs/archive/payment_qualification_contract_plan.md"):
         shutil.copyfile(f, assets / f.name)
     seen_sql, seen_data = set(), set()
     split_ids = {}

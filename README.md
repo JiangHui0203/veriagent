@@ -6,6 +6,8 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
+> **不想看技术黑话和指标表？** 请直接跳转 **[人话版项目故事（docs/story.md）](docs/story.md)** —— 用大白话聊怎么想到要做这个、为什么选 8B 省钱、踩了哪些坑、以及为什么没继续训 14B/32B。
+
 > **核心原则**：在数据分析场景里，**SQL 执行成功 ≠ 业务答案正确**，**模型高置信度 ≠ 可验证事实**。Agent 不应只输出一个数字，而应暴露可被程序机械校验的证据、清晰的拒答边界与完整的逐题 Trace，并让同一套确定性信号反哺模型后训练与交付风控。
 
 ---
@@ -129,9 +131,9 @@ SFT-v2 达到 50.0% 后，剩余错题高度集中于 33 道“可执行但口�
 3. **推理窗口与训练截断必须解耦**：训练保持 4096 截断，但推理服务误沿用 4096 会导致多行查询回填末答报 HTTP 400；v2 核对 8192 服务窗口，v3 进一步引入本地 tokenizer 动态 `completion_budget` 预留生成预算。
 4. **严格证据门控揭示单路静默翻车**：历史 `n=1` 接入严格拒答证据与末答校验后，绿灯静默翻车率暴露为 29.55%，且 6 道未在题面锚定缺失词的历史拒答转入黄灯，促使 v3 在提示词中显式要求 `UNSUPPORTED` 原样引用题面缺失词并转向多路投票。
 5. **经对照实验主动关闭的三项组件**：
-   - [外部经验记忆](docs/challenge_evaluation.md)：保留集 36 次对照 29 → 30，13 次失败全在注入前，主回归默认关闭；
-   - [Schema Recovery v0](docs/schema_recovery_v0_evaluation.md)：提供真实物理表目录后 216 次运行自然触发非法表 0 次，降为可选开关；
-   - [Semantic Verifier v2](docs/semantic_verifier_v2_evaluation.md)：保守规则在 384 组合中返回 312 个 `UNKNOWN`，仅作 shadow 诊断而非硬拦截。
+   - [外部经验记忆](docs/archive/challenge_evaluation.md)：保留集 36 次对照 29 → 30，13 次失败全在注入前，主回归默认关闭；
+   - [Schema Recovery v0](docs/archive/schema_recovery_v0_evaluation.md)：提供真实物理表目录后 216 次运行自然触发非法表 0 次，降为可选开关；
+   - [Semantic Verifier v2](docs/archive/semantic_verifier_v2_evaluation.md)：保守规则在 384 组合中返回 312 个 `UNKNOWN`，仅作 shadow 诊断而非硬拦截。
 
 ---
 
@@ -196,9 +198,9 @@ veriagent/
 
 ### 延伸阅读
 
-- **架构与方法**：[四层系统架构说明](docs/architecture.md) · [本地 API 与环境配置](docs/local_api_quickstart.md)
+- **项目故事与架构**：[人话版项目故事](docs/story.md) · [四层系统架构说明](docs/architecture.md) · [本地 API 与环境配置](docs/local_api_quickstart.md)
 - **核心实验报告**：[公开实验报告汇总目录](reports/README.md) · [二期 Post-Training 完整复盘](docs/post_training_report.md) · [Harness v3 可验证交付手册](docs/harness_v3.md)
-- **专项评测与消融**：[MCP 原生工具对比](docs/tool_calling_smoke.md) · [本地混合 RAG 归因](docs/metric_rag_evaluation.md) · [外部经验记忆专项](docs/challenge_evaluation.md) · [Schema Recovery 评测](docs/schema_recovery_v0_evaluation.md) · [Semantic Verifier v2 评测](docs/semantic_verifier_v2_evaluation.md) · [支付资格契约评测](docs/payment_qualification_contract_evaluation.md)
+- **专项评测与消融**：[MCP 原生工具对比](docs/tool_calling_smoke.md) · [本地混合 RAG 归因](docs/metric_rag_evaluation.md) · [外部经验记忆专项](docs/archive/challenge_evaluation.md) · [Schema Recovery 评测](docs/archive/schema_recovery_v0_evaluation.md) · [Semantic Verifier v2 评测](docs/archive/semantic_verifier_v2_evaluation.md) · [支付资格契约评测](docs/archive/payment_qualification_contract_evaluation.md)
 
 ---
 

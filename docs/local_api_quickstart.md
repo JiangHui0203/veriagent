@@ -39,7 +39,7 @@ LLM_THINKING=disabled
 
 正常运行约有 7 次模型请求；无效 JSON 最多额外修复一次。实际模型请求产生服务商 API 用量。默认每次生成独立输出目录，不覆盖历史结果。退出码：0 为全部评分通过，1 为运行或评分未通过，2 为配置或入口错误。
 
-当前入口默认启用本机经验记忆：从 `memory/experiences.json` 检索合格经验，评分完成后再追加合格来源。`--no-memory` 同时关闭本次检索和学习。记忆提炼、版本及冻结对比实验见 [经验记忆说明](experience_memory.md)。
+当前入口默认启用本机经验记忆：从 `memory/experiences.json` 检索合格经验，评分完成后再追加合格来源。`--no-memory` 同时关闭本次检索和学习。记忆提炼、版本及冻结对比实验见 [经验记忆说明](archive/experience_memory.md)。
 
 需要本机已有 `datasets/olistbr/ecommerce.duckdb`、`tasks/v0/tasks_v0.jsonl` 和离线评分用的 `gold_v0.jsonl`。这些数据资产未纳入 Git。`.env` 位置可用 `--env-file` 指定，输出位置可用 `--output-root` 指定。
 
