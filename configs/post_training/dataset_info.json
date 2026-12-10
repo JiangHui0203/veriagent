@@ -1,0 +1,13 @@
+{
+  "sft_train": {
+    "file_name": "sft_train.json",
+    "formatting": "sharegpt",
+    "columns": {"messages": "conversations"}
+  },
+  "dpo_train": {
+    "file_name": "dpo_train.json",
+    "formatting": "sharegpt",
+    "ranking": true,
+    "columns": {"messages": "conversations", "chosen": "chosen", "rejected": "rejected"}
+  }
+}

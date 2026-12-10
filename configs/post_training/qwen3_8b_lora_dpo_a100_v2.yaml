@@ -1,0 +1,43 @@
+model_name_or_path: Qwen/Qwen3-8B
+adapter_name_or_path: results/post_training/policy_v2/sft_v2_adapter
+create_new_adapter: false
+flash_attn: sdpa
+
+stage: dpo
+do_train: true
+do_eval: true
+finetuning_type: lora
+lora_rank: 16
+lora_alpha: 32
+lora_target: all
+pref_beta: 0.1
+pref_loss: sigmoid
+# Use the frozen SFT adapter to compute the reference log probabilities.
+ref_model: Qwen/Qwen3-8B
+ref_model_adapters: results/post_training/policy_v2/sft_v2_adapter
+
+dataset_dir: results/post_training/train_v2
+dataset: dpo_train
+template: qwen3
+enable_thinking: false
+cutoff_len: 4096
+
+output_dir: results/post_training/policy_v2/dpo_v2_adapter
+bf16: true
+gradient_checkpointing: true
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 4
+ddp_find_unused_parameters: false
+learning_rate: 5.0e-6
+num_train_epochs: 2.0
+lr_scheduler_type: cosine
+logging_steps: 1
+val_size: 0.1
+eval_strategy: epoch
+per_device_eval_batch_size: 1
+save_strategy: epoch
+load_best_model_at_end: true
+metric_for_best_model: eval_loss
+greater_is_better: false
+save_total_limit: 1
+report_to: none

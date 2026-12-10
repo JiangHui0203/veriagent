@@ -1,2 +1,6 @@
 duckdb>=1.1,<2
 python-dotenv>=1,<2
+sqlglot==30.27.0
+mcp>=1.12,<2
+jsonschema>=4.20,<5
+PyYAML>=6,<7

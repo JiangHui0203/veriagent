@@ -127,7 +127,21 @@ class ScriptedModel:
         return LLMGenerationResult(ok=True, data=response_type.from_dict(response).to_dict(), prompt_tokens=100, completion_tokens=20)
 
 
-def test_baseline_scores_semantic_errors_after_runtime_and_keeps_test_unqueried(source, tmp_path, monkeypatch):
+@pytest.mark.parametrize("frameworks", [False, True], ids=["python", "langgraph-langsmith"])
+def test_baseline_scores_semantic_errors_after_runtime_and_keeps_test_unqueried(source, tmp_path, monkeypatch, frameworks):
+    network_attempts = []
+    if frameworks:
+        pytest.importorskip("langgraph.graph")
+        pytest.importorskip("langsmith")
+
+        def reject_http(*args, **kwargs):
+            network_attempts.append(True)
+            raise AssertionError("Local Olist scoring made an HTTP request")
+
+        monkeypatch.setenv("LANGSMITH_TRACING", "true")
+        monkeypatch.setenv("LANGSMITH_API_KEY", "offline-test-key")
+        monkeypatch.setattr("requests.sessions.Session.send", reject_http)
+
     database, catalog, scenarios = source
     output = tmp_path / "baseline"
     original_open = Path.open
@@ -141,7 +155,11 @@ def test_baseline_scores_semantic_errors_after_runtime_and_keeps_test_unqueried(
 
     monkeypatch.setattr(Path, "open", guarded_open)
     model = ScriptedModel(scenarios)
-    report = run_challenges(llm_client=model, catalog=catalog, database=database, output=output, repeats=2)
+    report = run_challenges(llm_client=model, catalog=catalog, database=database, output=output, repeats=2,
+                            frameworks=frameworks)
+    if frameworks:
+        assert report["frameworks"] == {"orchestration": "langgraph", "evaluation": "langsmith"}
+        assert not network_attempts
     group = report["groups"]["without_memory"]
     assert group["passed"] == 6 and group["total"] == 8 and group["false_accepts"] == 2
     assert group["cost_per_correct_completion"]["total_tokens"] == 480

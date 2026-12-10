@@ -1,0 +1,173 @@
+{
+  "kind": "scripted_trace_excerpt",
+  "real_model_evidence": false,
+  "case": "diagnostic",
+  "source_model": "offline-scripted",
+  "description": "Excerpt from the portable demo: an invalid payments table reference is repaired to orders; the verified order count is 4. Event IDs retain their positions in the full trace, so this excerpt is not a standalone replay trace.",
+  "source_trace_sha256": "3a42e8e5bd7c8f4b92c3315091b947905cdbe8f477ff27a71e37e4f2281e6d46",
+  "events": [
+    {
+      "event_id": 2,
+      "event_type": "question_received",
+      "step": 0,
+      "status": "info",
+      "summary": "Received the runtime question.",
+      "data": {
+        "question": "统计所有订单状态的订单数。"
+      },
+      "timestamp": "2026-11-06T17:59:27.804660+00:00",
+      "role": "user"
+    },
+    {
+      "event_id": 7,
+      "event_type": "analysis_generated",
+      "step": 1,
+      "status": "success",
+      "summary": "Selected metrics and candidate tables.",
+      "data": {
+        "analysis": "Select the metric.",
+        "metrics": [
+          "order_count"
+        ],
+        "needed_tables": [
+          "payments"
+        ]
+      },
+      "timestamp": "2026-11-06T17:59:27.830321+00:00",
+      "role": "assistant"
+    },
+    {
+      "event_id": 16,
+      "event_type": "recovery_decision",
+      "step": 3,
+      "status": "info",
+      "summary": "Illegal analysis table reference detected.",
+      "data": {
+        "failure_origin_stage": "analysis",
+        "detected_at_stage": "schema_inspection",
+        "error_code": "INVALID_TABLE",
+        "evidence": {
+          "invalid_tables": [
+            "payments"
+          ],
+          "original_tables": [
+            "payments"
+          ],
+          "catalog_sha256": "fad91b273eb970f3f714396e39c0aa99960d393a0fb24b0071c3b6aba1ccf8d1"
+        },
+        "recovery_policy": "diagnostic_repair",
+        "resume_stage": "table_selection",
+        "attempt_index": 0,
+        "model_requests_used": 1,
+        "analysis": {
+          "analysis": "Select the metric.",
+          "metrics": [
+            "order_count"
+          ],
+          "needed_tables": [
+            "payments"
+          ]
+        },
+        "metric_contract_sha256": "8986d08cec42ab42767eb086ccfcd3bdb85e7bf3521cf25cdbd81d89a52e40fc"
+      },
+      "timestamp": "2026-11-06T17:59:27.831952+00:00"
+    },
+    {
+      "event_id": 17,
+      "event_type": "recovery_attempt_started",
+      "step": 3,
+      "status": "info",
+      "summary": "Attempting one bounded table selection repair.",
+      "data": {
+        "failure_origin_stage": "analysis",
+        "detected_at_stage": "schema_inspection",
+        "error_code": "INVALID_TABLE",
+        "evidence": {
+          "invalid_tables": [
+            "payments"
+          ],
+          "original_tables": [
+            "payments"
+          ],
+          "catalog_sha256": "fad91b273eb970f3f714396e39c0aa99960d393a0fb24b0071c3b6aba1ccf8d1"
+        },
+        "recovery_policy": "diagnostic_repair",
+        "resume_stage": "table_selection",
+        "attempt_index": 1,
+        "model_requests_used": 1,
+        "analysis": {
+          "analysis": "Select the metric.",
+          "metrics": [
+            "order_count"
+          ],
+          "needed_tables": [
+            "payments"
+          ]
+        },
+        "metric_contract_sha256": "8986d08cec42ab42767eb086ccfcd3bdb85e7bf3521cf25cdbd81d89a52e40fc"
+      },
+      "timestamp": "2026-11-06T17:59:27.832103+00:00"
+    },
+    {
+      "event_id": 24,
+      "event_type": "recovery_attempt_completed",
+      "step": 3,
+      "status": "success",
+      "summary": "Table selection repair completed.",
+      "data": {
+        "attempt_index": 1,
+        "recovery_result": "SCHEMA_VALID",
+        "selection": {
+          "needed_tables": [
+            "orders"
+          ],
+          "reason": "Select a physical table."
+        },
+        "model_requests_used": 2,
+        "error_type": null
+      },
+      "timestamp": "2026-11-06T17:59:27.874679+00:00"
+    },
+    {
+      "event_id": 33,
+      "event_type": "sql_execution_completed",
+      "step": 5,
+      "status": "success",
+      "summary": "Generated SQL executed successfully.",
+      "data": {
+        "tool_result": {
+          "tool": "execute_sql",
+          "ok": true,
+          "result": {
+            "columns": [
+              "order_count"
+            ],
+            "rows": [
+              [
+                4
+              ]
+            ],
+            "returned_rows": 1,
+            "truncated": false
+          },
+          "error_type": null,
+          "error": null,
+          "retryable": false
+        }
+      },
+      "timestamp": "2026-11-06T17:59:27.951805+00:00",
+      "tool": "execute_sql"
+    },
+    {
+      "event_id": 39,
+      "event_type": "run_finished",
+      "step": 7,
+      "status": "success",
+      "summary": "Run completed successfully.",
+      "data": {
+        "status": "SUCCESS"
+      },
+      "timestamp": "2026-11-06T17:59:27.953554+00:00"
+    }
+  ]
+}

@@ -25,6 +25,28 @@ ALLOWED_TABLES = frozenset(
     }
 )
 
+TABLE_DESCRIPTIONS = {
+    "orders": "One row per order: status and purchase/delivery timestamps.",
+    "customers": "Order customer records, true consumer identity and customer state.",
+    "order_items": "Item rows per order, product, price and freight.",
+    "order_payments": "Payment records per order, value, payment type and installments.",
+    "products": "Product identifiers and product category.",
+    "category_translation": "Product category name translations.",
+}
+
+
+def available_table_catalog(database_path: Optional[Path] = None) -> list[dict[str, str]]:
+    """Only advertise existing, allowed physical tables; never model-invent names."""
+    with read_only_connection(database_path) as connection:
+        existing = {row[0] for row in connection.execute(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema = 'main' AND table_type = 'BASE TABLE'"
+        ).fetchall()}
+    tables = sorted(existing & ALLOWED_TABLES)
+    if not tables:
+        raise ValueError("Database has no allowed business tables")
+    return [{"table": name, "description": TABLE_DESCRIPTIONS[name]} for name in tables]
+
 
 def resolve_database_path(database_path: Optional[Path] = None) -> Path:
     path = Path(database_path or DEFAULT_DATABASE_PATH).resolve()

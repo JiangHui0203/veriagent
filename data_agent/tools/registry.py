@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from ..schemas import ToolResult
+from ..db import DEFAULT_DATABASE_PATH
 from .cross_checker import cross_check
 from .join_checker import check_join_cardinality
 from .metric_search import search_metric_definition
@@ -24,8 +25,9 @@ class ToolSpec:
 
 
 class ToolRegistry:
-    def __init__(self) -> None:
+    def __init__(self, database_path: Optional[Path] = None) -> None:
         self._tools: dict[str, ToolSpec] = {}
+        self.database_path = Path(database_path or DEFAULT_DATABASE_PATH)
 
     def register(self, spec: ToolSpec) -> None:
         if spec.name in self._tools:
@@ -90,7 +92,7 @@ class ToolRegistry:
 
 
 def create_registry(database_path: Optional[Path] = None) -> ToolRegistry:
-    registry = ToolRegistry()
+    registry = ToolRegistry(database_path)
     registry.register(
         ToolSpec(
             name="search_metric_definition",

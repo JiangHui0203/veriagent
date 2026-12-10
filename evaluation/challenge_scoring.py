@@ -13,6 +13,63 @@ from .memory_metrics import paired_outcomes, summarize_group
 from .memory_scoring import _matches
 
 
+def _check_values(observed, reference):
+    return {
+        "status": observed["status"] == "SUCCESS",
+        "metric_selection": set(observed["metrics"]) == set(reference["metrics"]),
+        "sql_numeric": _matches(observed["sql_values"], reference["values"]),
+        "final_numeric": _matches(observed["final_values"], reference["values"]),
+    }
+
+
+def _score_with_langsmith(pairs):
+    if not pairs:
+        return []
+    from uuid import uuid4
+
+    from langsmith import Client, evaluate, tracing_context
+    from langsmith.schemas import Example
+
+    dataset_id = uuid4()
+    examples = [
+        Example(id=uuid4(), dataset_id=dataset_id, inputs={"index": index},
+                outputs={"metrics": reference["metrics"], "values": reference["values"]})
+        for index, (_, reference) in enumerate(pairs)
+    ]
+
+    def replay(inputs):
+        observed, _ = pairs[inputs["index"]]
+        return observed
+
+    def evaluate_case(outputs, reference_outputs):
+        return {"results": [
+            {"key": key, "score": score}
+            for key, score in _check_values(outputs, reference_outputs).items()
+        ]}
+
+    by_index = {}
+    # The default client starts a background server-info request even for local runs.
+    client = Client(auto_batch_tracing=False, tracing_mode="langsmith")
+    try:
+        with tracing_context(enabled=False, client=client):
+            results = evaluate(replay, data=examples, evaluators=[evaluate_case], client=client,
+                               max_concurrency=0, upload_runs=False)
+            for row in results:
+                index = row["example"].inputs["index"]
+                scores = row["evaluation_results"]["results"]
+                checks = {score.key: score.score for score in scores}
+                if (row["run"].error or index in by_index or len(scores) != len(checks)
+                        or checks.keys() != {"status", "metric_selection", "sql_numeric", "final_numeric"}
+                        or any(score not in (0, 1) for score in checks.values())):
+                    raise ValueError("LangSmith returned invalid Olist challenge scores")
+                by_index[index] = {key: bool(score) for key, score in checks.items()}
+    finally:
+        client.close()
+    if by_index.keys() != set(range(len(pairs))):
+        raise ValueError("LangSmith did not score every Olist challenge run")
+    return [by_index[index] for index in range(len(pairs))]
+
+
 def score_challenges(output: Path, database: Path) -> dict:
     manifest = json.loads((output / "evaluation_manifest.json").read_text())
     if manifest["status"] != "COMPLETED":
@@ -23,8 +80,8 @@ def score_challenges(output: Path, database: Path) -> dict:
         raise ValueError("Challenge catalog differs from runtime snapshot")
     required = {(group, task["task_id"], repeat) for group in manifest["conditions"]
                 for task in tasks for repeat in range(1, manifest["repeats"] + 1)}
-    observed = {(run["group"], run["task_id"], run["repeat"]) for run in manifest["runs"]}
-    if required != observed or len(observed) != len(manifest["runs"]):
+    observed_runs = {(run["group"], run["task_id"], run["repeat"]) for run in manifest["runs"]}
+    if required != observed_runs or len(observed_runs) != len(manifest["runs"]):
         raise ValueError("Missing or duplicate challenge runs")
     if len({(run["group"], run["run_id"]) for run in manifest["runs"]}) != len(manifest["runs"]):
         raise ValueError("Repeated challenges must have distinct trace directories")
@@ -39,6 +96,7 @@ def score_challenges(output: Path, database: Path) -> dict:
     review = []
     for group in manifest["conditions"]:
         cases = []
+        observations = []
         for run in (run for run in manifest["runs"] if run["group"] == group):
             task_id = run["task_id"]
             reference = references[task_id]
@@ -60,37 +118,46 @@ def score_challenges(output: Path, database: Path) -> dict:
                 if len(result["rows"]) == 1 and not result["truncated"]:
                     sql_values = dict(zip(result["columns"], result["rows"][0]))
             answers = summary.get("final_answer", {}).get("key_values", {})
-            selected = {e.data["tool_result"]["result"]["metric_id"] for e in events
-                        if e.event_type == "metric_search_completed" and e.status == "success"}
-            checks = {"status": summary["status"] == "SUCCESS", "metric_selection": selected == set(reference["metrics"]),
-                      "sql_numeric": _matches(sql_values, reference["values"]),
-                      "final_numeric": _matches(answers, reference["values"])}
-            passed = all(checks.values())
+            selected = sorted({e.data["tool_result"]["result"]["metric_id"] for e in events
+                               if e.event_type == "metric_search_completed" and e.status == "success"})
+            generated_sql = next((e.data["sql"] for e in reversed(events) if e.event_type == "sql_generated"), None)
+            observed = {"status": summary["status"], "metrics": selected,
+                        "sql_values": sql_values, "final_values": answers}
+            observations.append((observed, reference, generated_sql))
             failures = [e.data for e in events if e.event_type == "run_failed"]
             failure = failures[-1] if failures else None
             calls = [e for e in events if e.event_type == "llm_request_completed"]
             case = {
                 "task_id": task_id, "run_id": run["run_id"], "repeat": run["repeat"], "family": reference["family"],
-                "passed": passed, "status": summary["status"], "checks": checks, "answerable": True,
+                "status": summary["status"], "answerable": True,
                 "analysis_succeeded": any(e.event_type == "analysis_generated" for e in events),
                 "invalid_table": any(e.event_type == "schema_inspection_completed" and e.data["tool_result"].get("error_type") == "INVALID_TABLE" for e in events),
-                "end_to_end_ms": run["elapsed_ms"], "false_accept": summary["status"] == "SUCCESS" and not passed,
+                "end_to_end_ms": run["elapsed_ms"],
                 "llm_requests": sum(e.data.get("attempts", 1) for e in calls),
                 "prompt_tokens": sum(e.data.get("prompt_tokens", 0) for e in calls),
                 "completion_tokens": sum(e.data.get("completion_tokens", 0) for e in calls),
                 "llm_latency_ms": round(sum(e.data.get("latency_ms", 0) for e in calls), 2),
                 "memory_hits": sum(len(e.data.get("experiences", [])) for e in events if e.event_type == "memory_retrieved"),
-                "failure": failure, "failure_category": None if passed else failure["error_type"] if failure else "OFFLINE_REFERENCE_MISMATCH",
+                "failure": failure,
                 "final_key_values": answers,
             }
             cases.append(case)
+        if manifest.get("frameworks", {}).get("evaluation") == "langsmith":
+            scored = _score_with_langsmith([(observed, reference) for observed, reference, _ in observations])
+        else:
+            scored = [_check_values(observed, reference) for observed, reference, _ in observations]
+        for case, (observed, reference, generated_sql), checks in zip(cases, observations, scored, strict=True):
+            passed = all(checks.values())
+            failure = case["failure"]
+            case.update(passed=passed, checks=checks, false_accept=case["status"] == "SUCCESS" and not passed,
+                        failure_category=None if passed else failure["error_type"] if failure else "OFFLINE_REFERENCE_MISMATCH")
             if not passed:
-                generated = [e.data["sql"] for e in events if e.event_type == "sql_generated"]
-                review.append({"task_id": task_id, "run_id": run["run_id"], "group": group,
+                path = output / group / case["run_id"]
+                review.append({"task_id": case["task_id"], "run_id": case["run_id"], "group": group,
                                "family": reference["family"], "checks": checks, "failure": failure,
-                               "trace_sha256": file_sha256(path / "trace.jsonl"), "sql": generated[-1] if generated else None,
-                               "observed_sql_values": sql_values, "expected_values": reference["values"],
-                               "matches_known_mutation_values": _matches(sql_values, reference["mutation_values"]),
+                               "trace_sha256": file_sha256(path / "trace.jsonl"), "sql": generated_sql,
+                               "observed_sql_values": observed["sql_values"], "expected_values": reference["values"],
+                               "matches_known_mutation_values": _matches(observed["sql_values"], reference["mutation_values"]),
                                "known_mutation": reference["mutation"],
                                "diagnosis_status": "REQUIRES_REVIEW", "eligible_for_memory": False})
         groups[group] = summarize_group(cases)
@@ -107,6 +174,8 @@ def score_challenges(output: Path, database: Path) -> dict:
                               "Matching a wrong reference value is a diagnostic hypothesis, not proof of SQL root cause.",
                               "Development results do not measure held-out memory benefit; no failed output is automatically learned.",
                               "Question families and database are shared; this is within-domain scenario transfer."]}
+    if "frameworks" in manifest:
+        report["frameworks"] = manifest["frameworks"]
     if len(groups) == 2:
         report["paired_outcomes"] = paired_outcomes(groups)
     write_json(output / "challenge_score.json", report)

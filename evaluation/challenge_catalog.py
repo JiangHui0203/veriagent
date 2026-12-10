@@ -25,7 +25,7 @@ def write_json(path: Path, payload) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def build_catalog(database: Path, output: Path, scenarios=SCENARIOS) -> dict:
+def build_catalog(database: Path, output: Path, scenarios=SCENARIOS, *, version=VERSION) -> dict:
     from .challenge_reference import PythonReference, equal_values, mutation_for, query_values, reference_sql
 
     validate_splits(scenarios)
@@ -66,7 +66,7 @@ def build_catalog(database: Path, output: Path, scenarios=SCENARIOS) -> dict:
     write_json(output / "specifications.json", [s.specification() for s in scenarios])
     write_json(output / "references.json", references)
     files = {name: file_sha256(output / name) for name in ("dev.jsonl", "test.jsonl", "specifications.json", "references.json")}
-    identity = {"version": VERSION, "files": files, "database_sha256": file_sha256(database),
+    identity = {"version": version, "files": files, "database_sha256": file_sha256(database),
                 "metric_contract_sha256": digest(METRICS)}
     manifest = {**identity, "catalog_id": digest(identity), "status": "VALIDATED",
                 "source": "Local Olist data, metric contract, and hand-authored scenario recipes",
@@ -75,7 +75,7 @@ def build_catalog(database: Path, output: Path, scenarios=SCENARIOS) -> dict:
                                     "families": dict(Counter(s.family for s in scenarios if s.split == split))}
                            for split in ("dev", "test")}}
     write_json(output / "manifest.json", manifest)
-    lines = ["# Olist 挑战题集", "", f"版本：{VERSION}；编号：`{manifest['catalog_id']}`。", "",
+    lines = ["# Olist 挑战题集", "", f"版本：{version}；编号：`{manifest['catalog_id']}`。", "",
              "每题均已通过 SQL / Python 双重参考验证，并证明一种典型错误写法会改变结果。错误写法是测试夹具，不代表模型已经犯过该错误。", "",
              "开发集与测试集按条件组合预先分组；同错误家族跨分组测试属于领域内迁移，不代表跨数据库泛化。", ""]
     for split in ("dev", "test"):

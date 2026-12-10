@@ -4,8 +4,8 @@
 
 set -Eeuo pipefail
 
-PROJECT_ROOT="${PROJECT_ROOT:-/mnt/userdata/jianghui/code/lot/datasets/final}"
-MODEL_PATH="${MODEL_PATH:-/mnt/userdata/jianghui/models/Qwen3-8B}"
+PROJECT_ROOT="${PROJECT_ROOT:-/path/to/workspace}"
+MODEL_PATH="${MODEL_PATH:-/path/to/models/Qwen3-8B}"
 OUTPUT_ROOT="${OUTPUT_ROOT:-${PROJECT_ROOT}/results/data_agent/qwen3_8b_smoke_v0}"
 TASKS_FILE="${TASKS_FILE:-${PROJECT_ROOT}/veriagent/datasets/olistbr/tasks/v0/tasks_v0.jsonl}"
 DATABASE="${DATABASE:-${PROJECT_ROOT}/veriagent/datasets/olistbr/ecommerce.duckdb}"

@@ -1,434 +1,222 @@
 # VeriAgent
 
-**Verifiable agent runtimes for evidence-grounded reasoning, recovery, and auditable data analysis.**
+**面向数据分析 Agent 的确定性评测、以评促训（Post-training）与可验证交付框架。**
 
-VeriAgent is a research-oriented Python project exploring a stricter form of agent reliability:
+[![Offline Tests](https://github.com/JiangHui0203/veriagent/actions/workflows/tests.yml/badge.svg)](https://github.com/JiangHui0203/veriagent/actions/workflows/tests.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-> **An agent should not only produce an answer. It should expose enough evidence, verification, control decisions, and execution traces for its behavior to be inspected and, when possible, recovered.**
-
-The repository currently contains two related but intentionally separate systems:
-
-- **ProofWriter VeriAgent** — a verifiable retrieval-and-recovery runtime for multi-hop logical reasoning under an Open World Assumption (OWA).
-- **Olist Data Agent** — a constrained data-analysis pipeline combining LLM generation with deterministic metric contracts, read-only SQL execution, optional cross-checking, and structured traces.
-
-They share the same engineering philosophy — **model generation should be bounded by deterministic checks and observable traces** — but they are **not yet a single integrated runtime**.
+> **核心原则**：在数据分析场景里，**SQL 执行成功 ≠ 业务答案正确**，**模型高置信度 ≠ 可验证事实**。Agent 不应只输出一个数字，而应暴露可被程序机械校验的证据、清晰的拒答边界与完整的逐题 Trace，并让同一套确定性信号反哺模型后训练与交付风控。
 
 ---
 
-## Why VeriAgent?
+## 核心实验总览
 
-Many agent systems are optimized around one question: *did the model produce a useful answer?*
+全部核心结果基于 **Olist 冻结 88 题基准**（25 时间窗口 / 25 粒度陷阱 / 20 干扰项 / 18 应拒答；题面、参考 SQL 执行金标与只读 DuckDB 均做 SHA-256 指纹校验）：
 
-VeriAgent focuses on a stricter set of questions:
-
-- What evidence supports the answer?
-- Can the proof or execution result be checked mechanically?
-- Does the system know when evidence is insufficient?
-- Can it distinguish an unsupported request from an execution failure?
-- What happens when retrieval or tool execution fails?
-- Can the decision path be reconstructed from traces?
-
-The project therefore separates **generation**, **verification**, **control**, and **observability** instead of treating the LLM response itself as the final source of truth.
+| 模块 | 实验设置与对比单位 | 已验证结论 | 公开报告 |
+|---|---|---|---|
+| **1. 冻结主回归** | `deepseek-v4-flash`，88 题 × 2 套 Agent 流程（`v1` vs `v2`） | 端到端通过率 **50/88（56.8%）→ 75/88（85.2%）**，修复 25 / 退化 0（精确 McNemar `p=5.96e-8`），应拒召回 0/18 → **18/18** | [逐题 Diff 报告](reports/benchmark_v1_to_v2_regression.md) |
+| **2. LLM-as-a-Judge 校准** | CoT-First 三维单点评分 + 88 对 × 双向换序（A/B & B/A） | 单点阈值 3.5 → 4.5 时 Cohen's κ **`0.615 → 0.726`**；成对换序位置敏感率 **10.2%**（9/88），对称裁决消除顺序摆动 | [单点校准](reports/judge_pointwise_calibration.md) · [成对换序](reports/judge_pairwise_calibration.md) |
+| **3. MCP 原生工具调用** | 独立 stdio MCP Server（4 常驻只读工具），10 题子集 | 工具调用成功率 **48/48**、参数幻觉 **0/48**、应拒 **2/2**，端到端通过 7/10 | [10 题对比](docs/tool_calling_smoke.md) |
+| **4. 本地混合 RAG 归因** | 57 条指标知识库（BM25 + 字符二元组余弦），20 题子集 | 首次 **Recall@5 = 93.75%**，端到端 14/20；将失败明确拆分为检索缺口（2）与召回齐全后生成失败（4） | [RAG 评测](docs/metric_rag_evaluation.md) |
+| **5. 二期以评促训（A100）** | `Qwen3-8B` LoRA SFT + DPO，420 道独立去污染题蒸馏，冻结 88 题同轮配对 | v1：Base 28 → SFT 36 → DPO 40；v2 定稿 **`SFT-v2`：28/88（31.8%）→ 44/88（50.0%**，SQL 报错率 27.1% → **5.7%**，Holm `p=0.0046`）；DPO-v2 41/88（−3，`p=0.607`） | [v2 榜单](reports/post_training_v2_leaderboard.md) · [完整复盘](docs/post_training_report.md) |
+| **6. Harness v3 可验证交付** | `sqlglot` AST + DuckDB 探针回执，SFT-v2 88 题离线回执与 `n=1` 路由回放 | 离线回执 AST 覆盖 **72/73** 有 SQL 题（98.63%）；历史 `1/1` 分流绿/黄/红 54/25/9，仅将 **25 道黄灯（28.41%）**离线升级 DeepSeek-v2 即达 **59/88（67.05%**，+15/−0，`p=6.10e-5`） | [回执样例](reports/harness_v3_offline_receipt_preview.md) · [历史回放](reports/harness_v3_historical_n1_evaluation.md) |
 
 ---
 
-## 1. ProofWriter VeriAgent
+## 系统闭环架构
 
-The original VeriAgent runtime targets ProofWriter-style logical reasoning tasks.
+VeriAgent 由一条贯穿 **评测 → 后训练 → 可验证交付** 的确定性证据主线构成（详细分层设计与四层架构图见 [docs/architecture.md](docs/architecture.md)）：
 
-At a high level:
+```mermaid
+flowchart LR
+    subgraph EVAL["1 · 确定性评测与观测"]
+        direction TB
+        E1["冻结 88 题基准<br/>SHA-256 题面 / 金标 / 只读 DuckDB"]
+        E2["Agent 运行时<br/>minimal 固定流程 · MCP 原生工具 · 混合 RAG"]
+        E3["多维验收与归因<br/>DuckDB 数值核对 · CoT-First Judge · 精确 McNemar"]
+        E1 --> E2 --> E3
+    end
 
-```text
-Question
-   ↓
-Planner
-   ↓
-Evidence Retrieval
-   ↓
-Answerer
-   ↓
-Auditor / Proof Verification
-   ↓
-Controller
-   ├── STOP
-   ├── RETRIEVE
-   ├── REPLAN
-   ├── ROLLBACK
-   └── CONTINUE
-   ↓
-Verified Result + Trace
+    subgraph PT["2 · 以评促训（Post-Training）"]
+        direction TB
+        P1["独立 420 道合成题<br/>SQLGlot AST 去污染（0 命中）"]
+        P2["agent_stage 阶段级蒸馏<br/>教师正例 + 学生同阶段负例"]
+        P3["单卡 A100 LoRA SFT / DPO<br/>Qwen3-8B: 31.8% → 50.0%"]
+        P1 --> P2 --> P3
+    end
+
+    subgraph HV3["3 · Harness v3 可验证交付"]
+        direction TB
+        H1["确定性审核回执<br/>sqlglot AST + 子进程 COUNT 探针"]
+        H2["执行聚类投票与三态分流<br/>绿灯自动交付 · 红灯全票拒答 · 黄灯移交"]
+        H3["专家升级 / 人工复核<br/>28.4% 专家 → 67.05% E2E"]
+        H1 --> H2 --> H3
+    end
+
+    E3 -. "同套确定性验收信号" .-> P1
+    P3 -->|"SFT-v2 权重（50.0%）"| H1
+    E2 -. "只读指标契约与边界护栏" .-> H1
 ```
-
-### Core ideas
-
-- **Explicit planning** for the target proposition and its complement.
-- **Local evidence retrieval** instead of blindly exposing the full world state.
-- **Forward reasoning** to construct candidate answers and proofs.
-- **Deterministic proof verification** before accepting TRUE/FALSE conclusions.
-- **Coverage checks for UNKNOWN**, rather than treating uncertainty as a free-form model judgment.
-- **Controller-driven recovery** with re-retrieval, replanning, checkpoints, and rollback.
-- **Fault injection** for studying recovery behavior.
-- **Structured event traces** for evaluation and downstream controller-SFT export.
-
-The main runtime entry point is:
-
-```text
-runner/agent_loop.py::VeriAgentRunner
-```
-
-Key components:
-
-| Component | Responsibility |
-|---|---|
-| `planner/` | Build and revise retrieval plans |
-| `retrieval/` | Retrieve relevant local evidence |
-| `answerer/` | Produce candidate logical answers |
-| `auditor/` | Check reasoning state and verification conditions |
-| `controller/` | Select `STOP / RETRIEVE / REPLAN / ROLLBACK / CONTINUE` |
-| `tools/proof.py` | Forward inference and proof verification |
-| `state/` | Runtime state, checkpoints, and trace persistence |
-| `faults/` | Controlled failure injection |
-| `baselines/` | Symbolic and LLM baselines |
-| `evaluation/` | Run-level evaluation utilities |
-| `sft/` | Controller trace export for supervised training data |
 
 ---
 
-## 2. Olist Data Agent
+## 核心实验结果与可视化
 
-The second subsystem applies the same verification-first philosophy to structured data analysis.
+### 1. 二期以评促训：Qwen3-8B 从 31.8% 到 50.0%
 
-Instead of allowing an LLM to directly translate a question into SQL and return a number, the runtime inserts explicit contracts and deterministic execution boundaries:
+使用独立 420 题（AST 模板去污染检出 0 命中）导出阶段级纯教师 SFT（970 条，`lr=3e-5`）与同前缀 SQL 偏好对（214 对，`lr=5e-6, β=0.1`）。SFT-v2 将 SQL 报错率从 **27.1% 压至 5.7%**，在粒度陷阱（16% → 44%）和干扰项（20% → 40%）上增幅最大，同时将拒答精确率提升至 **100%**。
 
-```text
-User Question
-      ↓
-LLM Analysis / Metric Selection
-      ↓
-Deterministic Metric Contract
-      ↓
-Schema Inspection
-      ↓
-LLM SQL Generation
-      ↓
-SQL Safety Validation
-      ↓
-Read-only DuckDB Execution
-      ↓
-Optional Independent Cross-check
-      ↓
-LLM Final Answer
-      ↓
-Trace + Run Summary
-```
+![Post-Training Evolution](assets/post_training_evolution.png)
 
-The main entry point is:
+> **为什么定稿 SFT-v2 而非 DPO-v2？**
+> SFT-v2 在 420 道训练题上自采通过率已达 90.7%，导致最终 214 对 DPO 中 **93.5%（200 对）为更新前的 Base 负例**。第 1 轮验证偏好即判对 22/22，第 2 轮 train loss 降至 `0.000146`，chosen/rejected 对数似然同步下移，呈现明显的 off-policy 偏好过优化，冻结集反而回落 3 题（44 → 41，`p=0.607`）。完整诊断与同题对照见 [Post-Training 实验报告](docs/post_training_report.md)。
 
-```text
-data_agent/runner/minimal_runner.py::DataAgentRunner
-```
+### 2. Harness v3：审核回执与离线路由帕累托前沿
 
-### What the deterministic layer checks
+SFT-v2 达到 50.0% 后，剩余错题高度集中于 33 道“可执行但口径错误”的 `scope_error`。Harness v3 不信任模型自述，而是通过 `sqlglot` AST 与只读 DuckDB 独立子进程探针（单查 2s、整批 4s 硬上限）生成四段式审核回执，再按执行结果簇投票分流为绿 / 黄 / 红三态。
 
-The current Data Agent can enforce or expose:
+![Harness v3 Pareto](assets/harness_v3_pareto.png)
 
-- supported metric definitions;
-- required tables;
-- metric grain and time-field contracts;
-- read-only SQL constraints;
-- schema existence;
-- bounded query results;
-- optional independent SQL cross-checks;
-- structured execution traces;
-- explicit `STOP_WITH_DATA_GAP` behavior for known unsupported requests.
-
-A key design principle is that **a SQL query successfully executing is not sufficient evidence that the business answer is correct**.
-
-For example, the runtime distinguishes:
-
-```text
-FAILED
-```
-
-from
-
-```text
-STOP_WITH_DATA_GAP
-```
-
-The latter means the system intentionally refused to manufacture an answer when the available data or metric contract did not support the request.
+- **已验证（本地离线回放）**：SFT-v2 全量 88 份结构化回执 `sqlglot` 解析成功率 **72/73（98.63%）**；历史 `n=1` 分流下，将 25 道黄灯（28.41%）离线升级给同题历史 DeepSeek-v2 后全集 E2E 跃升至 **59/88（67.05%，修复 15 / 退化 0，McNemar `p=6.10e-5`）**，与 SFT-v2、DeepSeek-v2 共同构成帕累托前沿。
+- **诚实边界（待实卡验证）**：单路 `n=1` 绿灯静默翻车率仍高达 29.55%（26/88）。单卡 A100 的 `n=5, T=0.6` 多路执行投票、5/5·4/5·3/5 阈值扫描及在线升级脚本（[`scripts/data_agent/run_harness_v3_a100.sh`](scripts/data_agent/run_harness_v3_a100.sh)）已完备并通过单测，待上卡跑完后补充多路投票对静默翻车率的实际压降数据。
 
 ---
 
-## Repository Architecture
+## 两个直观案例：为什么需要确定性评测与审核回执
+
+<details>
+<summary><b>案例 1 · GT17：两条都能成功执行的 SQL，为什么结果差了 1.44？（点击展开）</b></summary>
+
+> **题目**：统计 2017 年使用信用卡分期 ≥ 3 期的 MG 州已签收订单的「平均每单支付金额」。
+
+```diff
+- AND p.payment_type = 'credit_card' AND p.payment_installments >= 3 GROUP BY o.order_id
++ WITH qualifying_orders AS (
++   SELECT DISTINCT order_id FROM order_payments
++   WHERE payment_type = 'credit_card' AND payment_installments >= 3
++ )
++ AND o.order_id IN (SELECT order_id FROM qualifying_orders) GROUP BY p.order_id
+```
+
+- **v1（错）**：只汇总符合分期条件的那几条支付流水，执行成功并返回 **200.58**。
+- **v2（对）**：先筛出合格订单，再汇总这些订单的全部付款流水，返回 **202.02**，与冻结金标一致。
+- **结论**：语法检查和执行状态都无法发现这类口径错误，必须依赖确定性金标对照或结构化审核证据。
+
+</details>
+
+<details>
+<summary><b>案例 2 · TW06 & TW15：Harness v3 审核回执直接暴露全局 WHERE 泄漏与日末边界分歧（点击展开）</b></summary>
+
+节选自真实生成的 [88 题离线审核回执预览](reports/harness_v3_offline_receipt_preview.md)：
+
+- **`TW06`（作用域泄漏）**：题面要求「全部状态订单数 + `delivered` 订单支付金额」。回执的「口径与范围」与「防放大与中间基数」直接标出：
+  - `主查询 · 全局 WHERE`：`o.order_status = 'delivered' AND ...`（`delivered` 误入全局，把全部状态订单数 2,538 错压成 2,477）
+  - `主查询 关联 p (o.order_id = p.order_id)`：`未识别到按本次关联键预聚合的输入`、`WHERE 后中间基数 2,604`
+- **`TW15`（金标口径审查）**：题面写「2018-01-01 含 至 2018-03-31 含」。回执标出候选 SQL 上界为 `['2018-01-01', '2018-04-01')`（含 3 月 31 日全天，得 `153.48`），而冻结金标截止 `<= TIMESTAMP '2018-03-31'`（零点，得 `153.33`），直接提示人工复核评测口径卫生。
+
+</details>
+
+---
+
+## 关键工程发现与反直觉复盘
+
+项目在迭代过程中保留了所有可证伪的阴性实验，而不是只报喜不报忧：
+
+1. **训推输入分布对齐先于放量采样**：旧单轮导出样本中位数仅 248 tokens，缺失 Schema 与 JSON 协议；改用 `agent_stage` 逐阶段导出真实请求并用 `mask_history` 屏蔽错误上文后才启动 420 题蒸馏。
+2. **Off-policy 偏好数据会触发 DPO 过优化**：当 SFT 已覆盖 90.7% 训练题时，用 93.5% 旧 Base 负例做 DPO 虽让验证集偏好准确率拉满（22/22），实际业务通过率反而回落（44 → 41）。
+3. **推理窗口与训练截断必须解耦**：训练保持 4096 截断，但推理服务误沿用 4096 会导致多行查询回填末答报 HTTP 400；v2 核对 8192 服务窗口，v3 进一步引入本地 tokenizer 动态 `completion_budget` 预留生成预算。
+4. **严格证据门控揭示单路静默翻车**：历史 `n=1` 接入严格拒答证据与末答校验后，绿灯静默翻车率暴露为 29.55%，且 6 道未在题面锚定缺失词的历史拒答转入黄灯，促使 v3 在提示词中显式要求 `UNSUPPORTED` 原样引用题面缺失词并转向多路投票。
+5. **经对照实验主动关闭的三项组件**：
+   - [外部经验记忆](docs/challenge_evaluation.md)：保留集 36 次对照 29 → 30，13 次失败全在注入前，主回归默认关闭；
+   - [Schema Recovery v0](docs/schema_recovery_v0_evaluation.md)：提供真实物理表目录后 216 次运行自然触发非法表 0 次，降为可选开关；
+   - [Semantic Verifier v2](docs/semantic_verifier_v2_evaluation.md)：保守规则在 384 组合中返回 312 个 `UNKNOWN`，仅作 shadow 诊断而非硬拦截。
+
+---
+
+## 快速开始（1 分钟离线体验，无需 API Key 与大数据集）
+
+```bash
+git clone https://github.com/JiangHui0203/veriagent.git
+cd veriagent
+python3 -m venv .venv
+.venv/bin/python -m pip install -e ".[dev]"
+
+# 1. 运行全部离线单元测试（264 项，覆盖评测器、MCP、RAG、Post-training、Harness v3）
+.venv/bin/python -B -m pytest -c pytest.ini -q -p no:cacheprovider tests
+
+# 2. 运行自带小型 DuckDB 夹具的离线确定性恢复演示
+.venv/bin/veriagent-recovery-demo --output /tmp/veriagent-recovery-demo
+
+# 3. 运行离线 SQL 语义反例校验冒烟
+.venv/bin/veriagent-semantic-eval smoke --output /tmp/veriagent-semantic-smoke
+```
+
+### 可选：启动只读 MCP Server（stdio）
+
+准备好本地 DuckDB 后（参见 [本地 API 快速上手](docs/local_api_quickstart.md)），可直接接入任意 MCP Host：
+
+```python
+import asyncio
+from veriagent.mcp_server.client import connect_stdio
+
+async def main():
+    async with connect_stdio() as client:
+        print([t.name for t in (await client.list_tools()).tools])
+        reply = await client.call_tool("execute_readonly_sql", {"sql": "SELECT count(*) FROM orders"})
+        print(reply.structuredContent)
+
+asyncio.run(main())
+```
+
+---
+
+## 仓库结构与文档索引
 
 ```text
 veriagent/
-├── answerer/              # Deterministic candidate answer generation
-├── auditor/               # Verification and audit logic
-├── baselines/             # Symbolic and LLM baselines
-├── controller/            # Runtime control policy
-├── data_agent/            # Olist constrained data-analysis subsystem
-│   ├── llm/               # OpenAI-compatible client + structured prompts
-│   ├── runner/            # Minimal linear Data Agent runtime
-│   ├── tools/             # Metric, schema, SQL, join, cross-check tools
-│   └── trace/             # Data Agent event tracing
-├── docs/owner_guide/      # Detailed architecture and maintenance guides
-├── evaluation/            # Evaluation utilities
-├── faults/                # Fault injection
-├── knowledge/             # Human-readable metric contracts
-├── llm/                   # LLM client used by ProofWriter baselines
-├── planner/               # Deterministic planning and replanning
-├── retrieval/             # Local retrieval
-├── runner/                # ProofWriter VeriAgent runtime loop
-├── scripts/data_agent/    # Data preparation, smoke, OpenPAI, scoring scripts
-├── sft/                   # Controller trace export
-├── state/                 # Agent state, checkpoints, JSONL trace store
-├── tools/                 # Retrieval and proof-verification tools
-├── cli.py                 # ProofWriter CLI entry point
-└── schemas.py             # Shared ProofWriter runtime schemas
+├── data_agent/            # Data Agent 核心运行时
+│   ├── runner/            # minimal_runner、原生 tool_calling 与末答数值校验
+│   ├── tools/             # 指标契约、混合检索、只读 SQL、关联与语义校验工具
+│   ├── harness/           # Harness v3：AST 审核回执、子进程探针、执行聚类路由与离线评测
+│   ├── llm/               # OpenAI 兼容客户端与结构化协议提示词
+│   └── trace/             # 结构化 JSONL 全链路事件追踪
+├── mcp_server/            # 独立只读 stdio MCP Server（支持 --enable-rag）
+├── evaluation/            # 冻结 88 题基准、确定性评分、Pass@k / Maj@k 与精确 McNemar Diff
+├── llm_judge/             # CoT-First Pointwise / 换序 Pairwise 裁判与 Cohen's κ 校准
+├── post_training/         # 独立出题、SQLGlot AST 防污染、阶段蒸馏、偏好配对与 v2 流水线
+├── configs/               # 模型配置与 A100 LoRA SFT / DPO 训练配置
+├── scripts/data_agent/    # 基准评测、回归报告、OpenPAI 上卡与 Harness v3 入口脚本
+├── reports/               # 精选公开实验报告（无大文件，GitHub 可直接阅读）
+├── assets/                # 论文级实验可视化图表
+├── docs/                  # 架构设计、Post-training 复盘、Harness v3 与专项消融文档
+└── tests/                 # 264 项离线单元测试（GitHub Actions 持续验证）
 ```
+
+### 延伸阅读
+
+- **架构与方法**：[四层系统架构说明](docs/architecture.md) · [本地 API 与环境配置](docs/local_api_quickstart.md)
+- **核心实验报告**：[公开实验报告汇总目录](reports/README.md) · [二期 Post-Training 完整复盘](docs/post_training_report.md) · [Harness v3 可验证交付手册](docs/harness_v3.md)
+- **专项评测与消融**：[MCP 原生工具对比](docs/tool_calling_smoke.md) · [本地混合 RAG 归因](docs/metric_rag_evaluation.md) · [外部经验记忆专项](docs/challenge_evaluation.md) · [Schema Recovery 评测](docs/schema_recovery_v0_evaluation.md) · [Semantic Verifier v2 评测](docs/semantic_verifier_v2_evaluation.md) · [支付资格契约评测](docs/payment_qualification_contract_evaluation.md)
 
 ---
 
-## Runtime Design Principles
+<details>
+<summary><b>研究渊源 · Legacy: ProofWriter VeriAgent（开放世界逻辑推理原型）</b></summary>
 
-### 1. Verification is not model confidence
-
-An answer is not considered verified merely because the model expresses high confidence. Verification should be tied to inspectable evidence or deterministic checks whenever possible.
-
-### 2. Tool capability and tool policy are different
-
-A tool being implemented or registered does not mean the current runtime automatically invokes it. This distinction is especially important in the Data Agent, where some validation capabilities are present but not yet wired into every request path.
-
-### 3. Failure should be explicit
-
-The runtime attempts to distinguish:
-
-- insufficient evidence;
-- unsupported metrics or data gaps;
-- malformed model output;
-- unsafe SQL;
-- execution errors;
-- failed verification;
-- exhausted recovery paths.
-
-### 4. Traces are first-class artifacts
-
-Both research tracks preserve structured execution evidence so that a run can be inspected after the fact instead of being reduced to a final label or answer string.
-
----
-
-## ProofWriter CLI
-
-The ProofWriter side exposes a lightweight CLI through `cli.py`.
-
-Because this repository is currently a source snapshot rather than a fully packaged release, run it with the repository available as the `veriagent` Python package — for example, from the parent directory of the cloned repository.
-
-### Validate ProofWriter tasks
+仓库根目录保留了项目早期的 ProofWriter 逻辑推理原型（`planner/`、`retrieval/`、`answerer/`、`auditor/`、`controller/`、`state/`、`faults/`、`baselines/`、`sft/`、`cli.py`），用于探索开放世界假设（OWA）下的多跳证明验证、UNKNOWN 覆盖审计、故障注入与 Checkpoint 回滚。该子系统与当前 Olist Data Agent 共享「确定性校验 + 结构化 Trace」的设计哲学，二者在运行时上彼此独立。
 
 ```bash
-python -m veriagent.cli validate \
-  --input /path/to/meta-test.jsonl
-```
-
-### Compare baselines and VeriAgent
-
-```bash
-python -m veriagent.cli run \
-  --input /path/to/meta-test.jsonl \
+python -m veriagent.cli run --input /path/to/meta-test.jsonl \
   --methods direct-full,standard-rag,react,fixed,veriagent \
-  --output results.json \
-  --trace-output trace.jsonl
+  --output results.json --trace-output trace.jsonl
 ```
 
-Available offline methods include:
-
-```text
-direct-full
-standard-rag
-react
-fixed
-veriagent
-veriagent-auditor
-veriagent-recovery
-```
-
-LLM-backed baselines are also implemented and use an OpenAI-compatible endpoint through environment variables such as:
-
-```bash
-export LLM_API_KEY=...
-export LLM_MODEL=...
-export LLM_BASE_URL=...
-```
-
-### Export controller traces
-
-```bash
-python -m veriagent.cli export-sft \
-  --trace-input trace.jsonl \
-  --output controller_sft.jsonl
-```
+</details>
 
 ---
 
-## Data Agent Usage
+## License
 
-The Data Agent source and experiment scripts are included in this repository, but the public snapshot does **not** currently bundle all datasets, generated DuckDB assets, tests, or experiment-result directories referenced by the internal owner documentation.
-
-Relevant scripts include:
-
-```text
-scripts/data_agent/build_olist_duckdb.py
-scripts/data_agent/profile_olist.py
-scripts/data_agent/smoke_data_tools.py
-scripts/data_agent/smoke_minimal_agent.py
-scripts/data_agent/run_openpai_qwen_smoke.py
-scripts/data_agent/run_openpai_qwen_smoke_job.sh
-scripts/data_agent/score_qwen_smoke.py
-scripts/data_agent/validate_v0_gold.py
-```
-
-The Data Agent additionally depends on DuckDB and an OpenAI-compatible model endpoint for real-model runs.
-
-For the local API workflow, see [Local API quickstart](docs/local_api_quickstart.md).
-The runtime also supports [verified experience memory](docs/experience_memory.md):
-bounded rules extracted from scored traces, retrieval during metric/SQL generation,
-and frozen comparisons on new questions. This is external memory, not weight training
-or autonomous code modification. Use `--no-memory` to disable retrieval and learning.
-Run `scripts/data_agent/run_memory_eval.py --suite v3 --repeats 3` with the virtual
-environment's Python to compare 12 questions across three repetitions. The report
-tracks paired improvements and regressions, observed table-name error recurrence,
-cost per correct completion, and end-to-end latency; failed runs count toward cost.
-The [Olist challenge evaluation](docs/challenge_evaluation.md) adds 24 independently
-validated scenarios, a frozen development/test split, and a development baseline
-that records semantic failures without promoting them into memory.
-From this repository directory, create a virtual environment, install
-`requirements-dev.txt`, and fill in `.env` using `.env.example`. Run:
-
-```bash
-.venv/bin/python scripts/data_agent/run_api_smoke.py --check-config
-.venv/bin/python scripts/data_agent/run_api_smoke.py --check-api
-.venv/bin/python scripts/data_agent/run_api_smoke.py
-```
-
-The last command runs DA01/DA02/DA10 and then scores the completed traces.
-Outputs are saved under a fresh `results/api_smoke_<timestamp>/` directory.
-API keys are read from the local ignored `.env` file or process environment;
-the process environment takes priority. Remote API endpoints require HTTPS.
-Read-only SQL connections disable external file/network access, including reads
-of `.env` via DuckDB table functions.
-
-The scalar answer path now checks final `key_values` against the SQL row:
-counts must match exactly and amounts within 0.01. Displayed values are rendered
-from SQL after validation. Unsupported result shapes and mismatches fail explicitly.
-This does not prove SQL business semantics or cover all ten tasks.
-
-For implementation details, start with:
-
-- [`docs/owner_guide/01_project_owner_guide.md`](docs/owner_guide/01_project_owner_guide.md)
-- [`docs/owner_guide/02_runtime_flow.md`](docs/owner_guide/02_runtime_flow.md)
-- [`docs/owner_guide/03_module_learning_guide.md`](docs/owner_guide/03_module_learning_guide.md)
-- [`docs/owner_guide/04_design_reasoning.md`](docs/owner_guide/04_design_reasoning.md)
-
----
-
-## What Is Implemented Today?
-
-### ProofWriter VeriAgent
-
-Implemented:
-
-- deterministic planning and replanning;
-- local evidence retrieval;
-- forward logical inference;
-- proof verification;
-- UNKNOWN coverage auditing;
-- controller actions;
-- checkpoints and rollback;
-- fault injection;
-- symbolic and LLM baselines;
-- JSONL traces;
-- controller-SFT export.
-
-### Olist Data Agent
-
-Implemented:
-
-- constrained metric selection;
-- deterministic metric contracts;
-- schema inspection;
-- structured LLM protocols;
-- read-only SQL safety checks;
-- DuckDB execution;
-- optional SQL cross-checking;
-- explicit data-gap stopping;
-- event traces and run summaries;
-- local/mock and OpenPAI-oriented experiment scripts.
-
----
-
-## Current Limitations
-
-The repository intentionally documents incomplete pieces instead of presenting them as finished capabilities.
-
-Most importantly:
-
-- the Olist Data Agent is **not yet connected** to the ProofWriter Planner/Auditor/Controller/Checkpoint recovery loop;
-- SQL safety validation does **not** prove SQL business semantics;
-- final-answer consistency checking currently supports single-row numeric results with metric-ID column aliases; multi-row and derived-value answers need additional contracts;
-- join-cardinality checking exists as a tool but is not automatically enforced on every runtime path;
-- independent cross-check SQL is not automatically generated for every task;
-- the current public repository snapshot does not include all datasets/tests/result artifacts used in the original research workspace;
-- the repository is not yet packaged as a polished end-user service or library release.
-
-These boundaries are part of the research problem rather than hidden implementation details.
-
----
-
-## Documentation
-
-The `docs/owner_guide/` directory contains a deeper engineering walkthrough:
-
-| Document | Purpose |
-|---|---|
-| [`01_project_owner_guide.md`](docs/owner_guide/01_project_owner_guide.md) | System-level mental model and implementation boundaries |
-| [`02_runtime_flow.md`](docs/owner_guide/02_runtime_flow.md) | End-to-end Data Agent request flow |
-| [`03_module_learning_guide.md`](docs/owner_guide/03_module_learning_guide.md) | Module responsibilities and code-reading guide |
-| [`04_design_reasoning.md`](docs/owner_guide/04_design_reasoning.md) | Design decisions and trade-offs |
-| [`05_debugging_and_maintenance.md`](docs/owner_guide/05_debugging_and_maintenance.md) | Debugging and operational workflow |
-| [`06_interview_defense.md`](docs/owner_guide/06_interview_defense.md) | Evidence boundaries and technical Q&A |
-| [`07_reading_order.md`](docs/owner_guide/07_reading_order.md) | Seven-day owner learning path |
-
----
-
-## Research Direction
-
-The longer-term direction is to move from **answer-generating agents** toward **evidence-producing, contract-aware, recoverable agents**.
-
-Near-term engineering priorities include:
-
-1. stronger deterministic SQL semantic validation;
-2. extending final-answer/result consistency checking beyond scalar aggregates;
-3. risk-triggered join-cardinality validation;
-4. clearer cross-check independence guarantees;
-5. stricter trace lifecycle/schema validation;
-6. eventual integration of Data Agent auditing with controller-based repair and rollback.
-
----
-
-## Project Status
-
-VeriAgent is an active research and engineering project. The codebase is best viewed as a collection of **working research runtimes and verification components**, not as a production-ready autonomous agent platform.
-
-Current package version:
-
-```text
-0.1.0
-```
-
----
-
-## Citation / License
-
-A formal citation and license have not yet been added to this repository. Please check the repository history for the latest project status before reusing the code in downstream work.
+本项目采用 [MIT License](LICENSE) 开源。

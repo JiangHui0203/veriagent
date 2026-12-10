@@ -16,6 +16,25 @@ from .schemas import LLMGenerationResult
 Transport = Callable[[str, Dict[str, Any], Dict[str, str], float], Dict[str, Any]]
 
 
+@dataclass
+class RequestBudget:
+    limit: int = 7
+    used: int = 0
+    parent: Optional["RequestBudget"] = None
+
+    def __post_init__(self):
+        if type(self.limit) is not int or self.limit < 0 or not 0 <= self.used <= self.limit:
+            raise ValueError("Invalid request budget")
+
+    def take(self) -> bool:
+        if self.used >= self.limit:
+            return False
+        if self.parent is not None and not self.parent.take():
+            return False
+        self.used += 1
+        return True
+
+
 @dataclass(frozen=True)
 class LLMConfig:
     base_url: str
@@ -135,12 +154,19 @@ class LLMClient:
         )
 
     def _request(self, messages: list[dict[str, str]]) -> dict[str, Any]:
+        return self._chat_completion(messages, response_format={"type": "json_object"})
+
+    def request_tools(self, messages: list[dict], tools: list[dict]) -> dict[str, Any]:
+        """Request one native function-calling turn, including its tool call IDs."""
+        return self._chat_completion(messages, tools=tools, tool_choice="auto")
+
+    def _chat_completion(self, messages: list[dict], **options: Any) -> dict[str, Any]:
         payload = {
             "model": self.config.model,
             "messages": messages,
             "temperature": self.config.temperature,
             "max_tokens": self.config.max_tokens,
-            "response_format": {"type": "json_object"},
+            **options,
         }
         if self.config.thinking is not None:
             payload["thinking"] = {"type": self.config.thinking}
@@ -158,17 +184,44 @@ class LLMClient:
         self,
         messages: list[dict[str, str]],
         response_type: Optional[Type[Any]] = None,
+        *,
+        request_budget: Optional[RequestBudget] = None,
+        max_attempts: Optional[int] = None,
     ) -> LLMGenerationResult:
         started = time.perf_counter()
         active_messages = list(messages)
-        max_attempts = 2 if self.config.allow_json_repair else 1
+        configured_attempts = 2 if self.config.allow_json_repair else 1
+        if max_attempts is not None and (type(max_attempts) is not int or max_attempts < 1):
+            raise ValueError("max_attempts must be positive")
+        max_attempts = min(configured_attempts, max_attempts or configured_attempts)
         last_content: Optional[str] = None
         prompt_tokens = 0
         completion_tokens = 0
+        unreported = 0
+        response_models = []
+        exchanges = []
 
         for attempt in range(1, max_attempts + 1):
+            if request_budget is not None and not request_budget.take():
+                return LLMGenerationResult(
+                    ok=False, error_type="MODEL_REQUEST_BUDGET_EXHAUSTED", error="Model request budget exhausted",
+                    attempts=attempt - 1, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+                    latency_ms=(time.perf_counter() - started) * 1000,
+                    unreported_usage_requests=unreported, response_models=response_models, exchanges=exchanges,
+                )
+            # active_messages is replaced (never mutated) when a JSON repair is sent.
+            exchange = {"attempt": attempt, "messages": active_messages, "raw_reply": None, "accepted": False}
+            exchanges.append(exchange)
+            unreported += 1
             try:
                 response = self._request(active_messages)
+                if isinstance(response.get("model"), str):
+                    response_models.append(response["model"])
+                usage = response.get("usage") or {}
+                if isinstance(usage, dict) and "prompt_tokens" in usage and "completion_tokens" in usage:
+                    prompt_tokens += int(usage["prompt_tokens"] or 0)
+                    completion_tokens += int(usage["completion_tokens"] or 0)
+                    unreported -= 1
                 choices = response.get("choices")
                 if not isinstance(choices, list) or not choices:
                     raise ValueError("LLM API response has no choices")
@@ -177,9 +230,7 @@ class LLMClient:
                 if not isinstance(content, str):
                     raise ValueError("LLM API response has no text content")
                 last_content = content
-                usage = response.get("usage") or {}
-                prompt_tokens += int(usage.get("prompt_tokens", 0) or 0)
-                completion_tokens += int(usage.get("completion_tokens", 0) or 0)
+                exchange["raw_reply"] = content
             except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError) as error:
                 return LLMGenerationResult(
                     ok=False,
@@ -191,6 +242,7 @@ class LLMClient:
                     completion_tokens=completion_tokens,
                     latency_ms=(time.perf_counter() - started) * 1000,
                     attempts=attempt,
+                    unreported_usage_requests=unreported, response_models=response_models, exchanges=exchanges,
                 )
 
             try:
@@ -217,6 +269,7 @@ class LLMClient:
                     completion_tokens=completion_tokens,
                     latency_ms=(time.perf_counter() - started) * 1000,
                     attempts=attempt,
+                    unreported_usage_requests=unreported, response_models=response_models, exchanges=exchanges,
                 )
 
             if response_type is not None:
@@ -233,7 +286,9 @@ class LLMClient:
                         completion_tokens=completion_tokens,
                         latency_ms=(time.perf_counter() - started) * 1000,
                         attempts=attempt,
+                        unreported_usage_requests=unreported, response_models=response_models, exchanges=exchanges,
                     )
+            exchange["accepted"] = True
             return LLMGenerationResult(
                 ok=True,
                 data=parsed,
@@ -242,6 +297,7 @@ class LLMClient:
                 completion_tokens=completion_tokens,
                 latency_ms=(time.perf_counter() - started) * 1000,
                 attempts=attempt,
+                unreported_usage_requests=unreported, response_models=response_models, exchanges=exchanges,
             )
 
         raise AssertionError("unreachable")

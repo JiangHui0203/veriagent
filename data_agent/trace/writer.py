@@ -33,6 +33,8 @@ class TraceWriter:
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self.trace_path = self.run_dir / "trace.jsonl"
         self.summary_path = self.run_dir / "run_summary.json"
+        if self.trace_path.exists() or self.summary_path.exists():
+            raise FileExistsError(f"Refusing to overwrite existing run: {self.run_dir}")
         self.trace_path.write_text("", encoding="utf-8")
         self._next_event_id = 1
         self._last_step = 0
@@ -81,6 +83,10 @@ class TraceWriter:
             "final_answer": json_safe(final_answer),
             "event_count": self.event_count,
         }
+        budget = getattr(self, "model_budget", None)
+        if budget is not None:
+            summary["model_requests_used"] = budget.used
+            summary["max_model_requests"] = budget.limit
         self.summary_path.write_text(
             json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",

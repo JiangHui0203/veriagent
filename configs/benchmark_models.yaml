@@ -1,0 +1,111 @@
+benchmark_models:
+  # Each entry maps a logical name to an OpenAI-compatible API config.
+  # Env vars override config file values when both are set.
+  #
+  # Required fields: base_url, model
+  # Optional fields: api_key (defaults to env LLM_API_KEY), temperature,
+  #                  max_tokens, timeout_seconds, thinking
+
+  - name: "qwen2.5-72b-instruct"
+    base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    model: "qwen2.5-72b-instruct"
+    api_key_env: "DASHSCOPE_API_KEY"       # env var name that holds the key
+    temperature: 0.0
+    max_tokens: 2048
+    timeout_seconds: 90.0
+    thinking: null                          # null | "enabled" | "disabled"
+    tags: ["qwen", "72b"]
+
+  - name: "deepseek-v4-flash"
+    base_url: "https://api.deepseek.com"
+    model: "deepseek-v4-flash"
+    api_key_env: "LLM_API_KEY"
+    temperature: 0.0
+    max_tokens: 2048
+    timeout_seconds: 90.0
+    thinking: "disabled"
+    tags: ["deepseek", "v4", "flash"]
+
+  - name: "deepseek-chat"
+    base_url: "https://api.deepseek.com"
+    model: "deepseek-chat"
+    api_key_env: "DEEPSEEK_API_KEY"
+    temperature: 0.0
+    max_tokens: 2048
+    timeout_seconds: 90.0
+    thinking: null
+    tags: ["deepseek"]
+
+  - name: "deepseek-reasoner"
+    base_url: "https://api.deepseek.com"
+    model: "deepseek-reasoner"
+    api_key_env: "DEEPSEEK_API_KEY"
+    temperature: 0.0
+    max_tokens: 4096
+    timeout_seconds: 120.0
+    thinking: "enabled"
+    tags: ["deepseek", "reasoning"]
+
+  - name: "gpt-4o"
+    base_url: "https://api.openai.com/v1"
+    model: "gpt-4o"
+    api_key_env: "OPENAI_API_KEY"
+    temperature: 0.0
+    max_tokens: 2048
+    timeout_seconds: 90.0
+    thinking: null
+    tags: ["openai"]
+
+  - name: "gpt-4o-mini"
+    base_url: "https://api.openai.com/v1"
+    model: "gpt-4o-mini"
+    api_key_env: "OPENAI_API_KEY"
+    temperature: 0.0
+    max_tokens: 2048
+    timeout_seconds: 60.0
+    thinking: null
+    tags: ["openai", "small"]
+
+  - name: "local-vllm"
+    base_url: "http://127.0.0.1:8000/v1"
+    model: "local-model"
+    api_key_env: "VLLM_API_KEY"            # set to "EMPTY" for local vLLM
+    temperature: 0.0
+    max_tokens: 2048
+    timeout_seconds: 120.0
+    thinking: null
+    tags: ["local"]
+
+  - name: "qwen3-8b-base"
+    base_url: "http://127.0.0.1:8000/v1"
+    model: "qwen3-8b-base"
+    api_key_env: "VLLM_API_KEY"
+    temperature: 0.0
+    max_tokens: 2048
+    timeout_seconds: 120.0
+
+  - name: "qwen3-8b-sft"
+    base_url: "http://127.0.0.1:8000/v1"
+    model: "qwen3-8b-sft"
+    api_key_env: "VLLM_API_KEY"
+    temperature: 0.0
+    max_tokens: 2048
+    timeout_seconds: 120.0
+
+  - name: "qwen3-8b-dpo"
+    base_url: "http://127.0.0.1:8000/v1"
+    model: "qwen3-8b-dpo"
+    api_key_env: "VLLM_API_KEY"
+    temperature: 0.0
+    max_tokens: 2048
+    timeout_seconds: 120.0
+
+benchmark:
+  # Number of times each task is repeated per model (stability estimation)
+  repeats: 1
+  # Whether to run models in parallel (set to false for rate-limited APIs)
+  parallel_models: false
+  # Max concurrent tasks within one model run
+  task_concurrency: 1
+  # Minimum seconds between API requests (rate limiting)
+  request_interval_seconds: 0.5

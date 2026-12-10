@@ -53,6 +53,26 @@ class SQLGeneration:
 
 
 @dataclass(frozen=True)
+class TableSelection:
+    needed_tables: list[str]
+    reason: str
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> "TableSelection":
+        if set(payload) != {"needed_tables", "reason"}:
+            raise ValueError("Table repair may only return needed_tables and reason")
+        tables, reason = payload["needed_tables"], payload["reason"]
+        if not isinstance(tables, list) or not all(isinstance(t, str) and t.strip() for t in tables):
+            raise ValueError("needed_tables must be a list of nonempty strings")
+        if not isinstance(reason, str):
+            raise ValueError("reason must be a string")
+        return cls(tables, reason)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
 class FinalAnswer:
     answer: str
     key_values: dict[str, Any] = field(default_factory=dict)
@@ -89,3 +109,6 @@ class LLMGenerationResult:
     completion_tokens: int = 0
     latency_ms: float = 0.0
     attempts: int = 1
+    unreported_usage_requests: int = 0
+    response_models: list[str] = field(default_factory=list)
+    exchanges: list[dict[str, Any]] = field(default_factory=list)
