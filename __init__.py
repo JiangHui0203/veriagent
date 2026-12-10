@@ -1,7 +1,4 @@
-"""VeriAgent: a verifiable agent runtime for multi-hop logical tasks."""
+"""VeriAgent: deterministic evaluation, post-training, and verifiable delivery for data agents."""
 
-from .schemas import ActionType, Atom, Label
-
-__all__ = ["ActionType", "Atom", "Label"]
 __version__ = "0.1.0"
-
+__all__ = ["__version__"]

@@ -202,21 +202,6 @@ veriagent/
 
 ---
 
-<details>
-<summary><b>研究渊源 · Legacy: ProofWriter VeriAgent（开放世界逻辑推理原型）</b></summary>
-
-仓库根目录保留了项目早期的 ProofWriter 逻辑推理原型（`planner/`、`retrieval/`、`answerer/`、`auditor/`、`controller/`、`state/`、`faults/`、`baselines/`、`sft/`、`cli.py`），用于探索开放世界假设（OWA）下的多跳证明验证、UNKNOWN 覆盖审计、故障注入与 Checkpoint 回滚。该子系统与当前 Olist Data Agent 共享「确定性校验 + 结构化 Trace」的设计哲学，二者在运行时上彼此独立。
-
-```bash
-python -m veriagent.cli run --input /path/to/meta-test.jsonl \
-  --methods direct-full,standard-rag,react,fixed,veriagent \
-  --output results.json --trace-output trace.jsonl
-```
-
-</details>
-
----
-
 ## License
 
 本项目采用 [MIT License](LICENSE) 开源。

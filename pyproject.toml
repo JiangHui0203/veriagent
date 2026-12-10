@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "veriagent"
 version = "0.1.0"
-description = "Verifiable reasoning and contract-aware data analysis research runtimes"
+description = "Deterministic evaluation, post-training, and verifiable delivery for data agents"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["duckdb>=1.1,<2", "python-dotenv>=1,<2", "sqlglot==30.27.0", "mcp>=1.12,<2",
@@ -24,13 +24,20 @@ veriagent-semantic-eval = "veriagent.scripts.data_agent.run_semantic_evaluation:
 [tool.setuptools]
 package-dir = {veriagent = "."}
 packages = [
-  "veriagent", "veriagent.answerer", "veriagent.auditor", "veriagent.baselines",
-  "veriagent.controller", "veriagent.data_agent", "veriagent.data_agent.llm",
-  "veriagent.data_agent.harness", "veriagent.data_agent.memory", "veriagent.data_agent.runner", "veriagent.data_agent.tools",
-  "veriagent.data_agent.trace", "veriagent.evaluation", "veriagent.faults", "veriagent.llm",
-  "veriagent.llm_judge", "veriagent.mcp_server", "veriagent.planner", "veriagent.post_training",
-  "veriagent.retrieval", "veriagent.runner", "veriagent.scripts",
-  "veriagent.scripts.data_agent", "veriagent.sft", "veriagent.state", "veriagent.tools",
+  "veriagent",
+  "veriagent.data_agent",
+  "veriagent.data_agent.harness",
+  "veriagent.data_agent.llm",
+  "veriagent.data_agent.memory",
+  "veriagent.data_agent.runner",
+  "veriagent.data_agent.tools",
+  "veriagent.data_agent.trace",
+  "veriagent.evaluation",
+  "veriagent.llm_judge",
+  "veriagent.mcp_server",
+  "veriagent.post_training",
+  "veriagent.scripts",
+  "veriagent.scripts.data_agent",
 ]
 
 [tool.setuptools.package-data]

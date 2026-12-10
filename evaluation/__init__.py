@@ -1,4 +1,1 @@
-from .metrics import evaluate_results
-
-__all__ = ["evaluate_results"]
-
+"""Evaluation benchmarks, scoring, and regression reporting utilities for VeriAgent."""
