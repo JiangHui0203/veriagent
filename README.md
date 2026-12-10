@@ -6,7 +6,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-> **不想看技术黑话和指标表？** 请直接跳转 **[人话版项目故事（docs/story.md）](docs/story.md)** —— 用大白话聊怎么想到要做这个、为什么选 8B 省钱、踩了哪些坑、以及为什么没继续训 14B/32B。
+> **不想看技术黑话和指标表？** 请直接跳转 **[小姜做该项目的故事（docs/story.md）](docs/story.md)** 我来像日常聊天一样，向您介绍一下这个项目，聊一下为啥要做这个、踩了哪些坑。
 
 > **核心原则**：在数据分析场景里，**SQL 执行成功 ≠ 业务答案正确**，**模型高置信度 ≠ 可验证事实**。Agent 不应只输出一个数字，而应暴露可被程序机械校验的证据、清晰的拒答边界与完整的逐题 Trace，并让同一套确定性信号反哺模型后训练与交付风控。
 
