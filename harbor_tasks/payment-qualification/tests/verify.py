@@ -315,6 +315,8 @@ def execute_sql_isolated(db_path: Path, sql_text: str) -> dict[str, object]:
         "    cur = con.execute(sql_text)\n"
         "    cols = [d[0] for d in cur.description]\n"
         "    rows = cur.fetchall()\n"
+        "if len(cols) != 2 or len(set(cols)) != 2:\n"
+        "    raise SystemExit(f'Expected 2 distinct columns, got {cols}')\n"
         "if len(rows) != 1:\n"
         "    raise SystemExit(f'Expected 1 row, got {len(rows)}')\n"
         "out = {}\n"

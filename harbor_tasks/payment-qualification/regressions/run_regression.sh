@@ -52,7 +52,7 @@ run_case() {
     local reward
     reward="$(docker exec "${cid}" cat /logs/verifier/reward.txt | tr -d '[:space:]')"
     local detail
-    detail="$(docker exec "${cid}" python3 -c "import json; d=json.load(open('/logs/verifier/details.json')); print(d.get('error', d.get('status')))")"
+    detail="$(docker exec "${cid}" python3 -c "import json, pathlib; p=pathlib.Path('/logs/verifier/details.json'); d=json.loads(p.read_text(encoding='utf-8')) if p.is_file() else {'error': 'missing details.json'}; print(d.get('error', d.get('status')))")"
 
     docker rm -f "${cid}" >/dev/null 2>&1 || true
     trap - RETURN
