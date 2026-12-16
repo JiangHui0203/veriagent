@@ -5,16 +5,18 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from ..db import read_only_connection, validate_table_name
+from ..db import ALLOWED_TABLES, read_only_connection, validate_table_name
 from ..schemas import ToolResult
 
 
 def inspect_schema(
     table_name: str,
     database_path: Optional[Path] = None,
+    *,
+    allowed_tables: Optional[frozenset[str] | set[str]] = ALLOWED_TABLES,
 ) -> ToolResult:
     try:
-        table = validate_table_name(table_name)
+        table = validate_table_name(table_name, allowed_tables=allowed_tables, database_path=database_path)
     except ValueError as error:
         return ToolResult(
             tool="inspect_schema",

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from ..db import read_only_connection, table_columns, validate_table_name
+from ..db import ALLOWED_TABLES, read_only_connection, table_columns, validate_table_name
 from ..schemas import ToolResult
 
 
@@ -19,13 +19,15 @@ def check_join_cardinality(
     left_key: str,
     right_key: Optional[str] = None,
     database_path: Optional[Path] = None,
+    *,
+    allowed_tables: Optional[frozenset[str] | set[str]] = ALLOWED_TABLES,
 ) -> ToolResult:
     try:
-        left = validate_table_name(left_table)
-        right = validate_table_name(right_table)
+        left = validate_table_name(left_table, allowed_tables=allowed_tables, database_path=database_path)
+        right = validate_table_name(right_table, allowed_tables=allowed_tables, database_path=database_path)
         right_key = right_key or left_key
-        left_columns = table_columns(left, database_path)
-        right_columns = table_columns(right, database_path)
+        left_columns = table_columns(left, database_path, allowed_tables=allowed_tables)
+        right_columns = table_columns(right, database_path, allowed_tables=allowed_tables)
         if left_key not in left_columns:
             raise ValueError(f"column {left_key!r} does not exist in {left}")
         if right_key not in right_columns:

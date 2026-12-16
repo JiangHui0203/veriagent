@@ -207,13 +207,15 @@ def join_shapes(scope, detail_tables):
              "assessment": status}]
 
 
-def inspect_ast(tree, db, metric_ids=()):
+def inspect_ast(tree, db, metric_ids=(), *, detail_tables=None):
     temporal = {c.lower() for cols in db.schema.values() for c, t in cols.items()
                 if t == "DATE" or t.startswith("TIMESTAMP")}
     scopes = active_scopes(tree)
     blocks = {id(s.expression) for s in scopes}
     details = {t for mid in metric_ids for rule in machine_rules(mid)
                if rule["type"] == "join_fanout" for t in rule["child_tables"]}
+    if detail_tables:
+        details.update(detail_tables)
     tables = sorted({source.name for scope in scopes for _, source in scope.selected_sources.values()
                      if isinstance(source, exp.Table)})
     return {"tables": tables, "conditions": conditions(tree, temporal, blocks),
@@ -251,12 +253,12 @@ def intermediate_counts(tree, db, max_probes=12):
     return probes
 
 
-def branch_summary(candidate, db):
+def branch_summary(candidate, db, *, detail_tables=None):
     query = candidate.get("sql")
     ast = {}
     if query:
         try:
-            ast = inspect_ast(parse_query(query), db, candidate.get("metric_ids", []))
+            ast = inspect_ast(parse_query(query), db, candidate.get("metric_ids", []), detail_tables=detail_tables)
         except ERRORS as exc:
             ast = {"error": str(exc)}
     return {"sample": candidate["sample"], "sql": query, "result": candidate.get("result"),
@@ -273,7 +275,7 @@ def signatures(ast):
     return terms
 
 
-def build_receipt(candidate, db: EvidenceDB, *, decision, votes, total, alternatives=()):
+def build_receipt(candidate, db: EvidenceDB, *, decision, votes, total, alternatives=(), detail_tables=None):
     query = candidate.get("sql")
     scope = {}
     counts = []
@@ -282,12 +284,12 @@ def build_receipt(candidate, db: EvidenceDB, *, decision, votes, total, alternat
         try:
             tree = parse_query(query)
             parsed = True
-            scope = inspect_ast(tree, db, candidate.get("metric_ids", []))
+            scope = inspect_ast(tree, db, candidate.get("metric_ids", []), detail_tables=detail_tables)
             counts = intermediate_counts(tree, db)
         except ERRORS as exc:
             parsed = parsed is True
             scope["error"] = str(exc)
-    branches = [branch_summary(c, db) for c in alternatives[:2]]
+    branches = [branch_summary(c, db, detail_tables=detail_tables) for c in alternatives[:2]]
     if len(branches) == 2:
         a, b = [signatures(c["ast"]) for c in branches]
         for branch, delta in zip(branches, (a - b, b - a)):

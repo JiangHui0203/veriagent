@@ -25,6 +25,7 @@ veriagent-semantic-eval = "veriagent.scripts.data_agent.run_semantic_evaluation:
 package-dir = {veriagent = "."}
 packages = [
   "veriagent",
+  "veriagent.api",
   "veriagent.data_agent",
   "veriagent.data_agent.harness",
   "veriagent.data_agent.llm",
@@ -32,6 +33,7 @@ packages = [
   "veriagent.data_agent.runner",
   "veriagent.data_agent.tools",
   "veriagent.data_agent.trace",
+  "veriagent.data_agent.workspace",
   "veriagent.evaluation",
   "veriagent.llm_judge",
   "veriagent.mcp_server",

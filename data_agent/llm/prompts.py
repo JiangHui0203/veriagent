@@ -174,3 +174,185 @@ def final_answer_messages(
         {"role": "system", "content": SYSTEM_MESSAGE},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
     ]
+
+
+# ---------------------------------------------------------------------------
+# Generic dataset-agnostic prompt builders (for arbitrary Workspaces)
+# ---------------------------------------------------------------------------
+
+
+def generic_analysis_messages(
+    question: str,
+    table_profiles: list[dict[str, Any]],
+    *,
+    relationships: list[dict[str, Any]] | None = None,
+    temporal_coverage: dict[str, Any] | None = None,
+    available_metrics: list[dict[str, Any]] | None = None,
+    metric_knowledge: dict[str, Any] | None = None,
+    mode: str = "open",
+    handoff: list[dict[str, Any]] | None = None,
+) -> list[dict[str, str]]:
+    """Dataset-agnostic analysis planning prompt supporting scalar, grouped table, and time-series queries."""
+    boundary_policy = [
+        "Choose needed_tables ONLY from available_tables. Never invent physical table or column names.",
+        "If the question requires a column, entity, or concept that does NOT exist in available_tables "
+        "(and is not derivable from existing columns), OR requests a time window completely outside temporal_coverage, "
+        "return status='unsupported' with refusal_reason citing the exact missing identifier or date range from the question, and needed_tables=[].",
+        "Set result_shape to 'scalar' for single-row KPIs, 'series' for time-bucketed trends (by day/week/month/quarter/year), "
+        "or 'table' for grouped rankings, comparisons, or multi-row breakdowns.",
+        "Specify target_columns as valid, concise snake_case SQL output column aliases.",
+    ]
+    if mode == "contracted" and available_metrics:
+        boundary_policy.append(
+            "This workspace uses contracted metrics: prefer exact metric_id definitions from available_metrics; "
+            "if a requested metric is explicitly unsupported or uncontracted, return status='unsupported'."
+        )
+    else:
+        boundary_policy.append(
+            "This workspace is in open exploration mode: you may compute any well-defined aggregation or breakdown "
+            "directly from the profiled tables, while respecting any registered metric contracts if relevant."
+        )
+
+    payload: dict[str, Any] = {
+        "question": question,
+        "workspace_mode": mode,
+        "available_tables": table_profiles,
+        "relationships": relationships or [],
+        "temporal_coverage": temporal_coverage or {},
+        "boundary_policy": boundary_policy,
+        "output_schema": {
+            "status": "'answerable' or 'unsupported'",
+            "analysis": "brief rationale",
+            "needed_tables": ["table_name"],
+            "result_shape": "'scalar' | 'table' | 'series'",
+            "target_columns": ["sql_output_alias"],
+            "metric_ids": ["optional registered metric_id"],
+            "refusal_reason": "empty string if answerable, else cite exact missing identifier/date from question",
+        },
+    }
+    if available_metrics:
+        payload["available_metrics"] = available_metrics
+    if metric_knowledge and metric_knowledge.get("hits"):
+        payload["retrieved_metric_definitions"] = metric_knowledge["hits"]
+    if handoff:
+        payload["review_candidates"] = handoff
+    return [
+        {"role": "system", "content": SYSTEM_MESSAGE},
+        {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+    ]
+
+
+def generic_sql_generation_messages(
+    question: str,
+    schemas: list[dict[str, Any]],
+    target_columns: list[str],
+    *,
+    result_shape: str = "scalar",
+    relationships: list[dict[str, Any]] | None = None,
+    resolved_metrics: list[dict[str, Any]] | None = None,
+) -> list[dict[str, str]]:
+    shape_rule = {
+        "scalar": "Return one aggregate row with exactly the target_columns aliases.",
+        "series": "Return a time-ordered multi-row result (ORDER BY the time bucket ascending) with exactly the target_columns aliases. For monthly series, format the bucket as 'YYYY-MM' using strftime(..., '%Y-%m').",
+        "table": "Return a multi-row grouped/ranked result with deterministic ORDER BY and exactly the target_columns aliases.",
+    }.get(result_shape, "Return a query with exactly the target_columns aliases.")
+
+    requirements = [
+        "Generate one read-only DuckDB-compatible SELECT or WITH query.",
+        shape_rule,
+        "Never use SQL reserved keywords (such as do, order, all, group, user, date) as table or CTE aliases.",
+        "Check table relationships carefully: when joining a one-to-many (1:N) or many-to-many (M:N) detail table "
+        "alongside another detail table or parent-level metric, pre-aggregate detail tables to the join key in a CTE to prevent fan-out duplication.",
+        "Use exact enum/categorical values observed in column enum_values/sample_values when filtering.",
+    ]
+    payload: dict[str, Any] = {
+        "question": question,
+        "result_shape": result_shape,
+        "target_columns": target_columns,
+        "relevant_schemas": schemas,
+        "relationships": relationships or [],
+        "requirements": requirements,
+        "output_schema": {"sql": "read-only DuckDB SQL", "reason": "brief rationale"},
+    }
+    if resolved_metrics:
+        payload["resolved_metric_definitions"] = _human_contracts(resolved_metrics)
+    return [
+        {"role": "system", "content": SYSTEM_MESSAGE},
+        {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+    ]
+
+
+def generic_sql_repair_messages(
+    question: str,
+    schemas: list[dict[str, Any]],
+    target_columns: list[str],
+    previous_sql: str,
+    diagnostic: str,
+    *,
+    result_shape: str = "scalar",
+    relationships: list[dict[str, Any]] | None = None,
+    resolved_metrics: list[dict[str, Any]] | None = None,
+    hints: dict[str, Any] | None = None,
+) -> list[dict[str, str]]:
+    payload: dict[str, Any] = {
+        "question": question,
+        "result_shape": result_shape,
+        "target_columns": target_columns,
+        "relevant_schemas": schemas,
+        "relationships": relationships or [],
+        "previous_sql": previous_sql,
+        "diagnostic": diagnostic,
+        "requirements": [
+            "Fix the SQL issue reported in diagnostic using DuckDB-compatible SQL.",
+            "Avoid SQL reserved keywords as table or CTE aliases.",
+            "Return exact target_columns aliases matching the requested result_shape.",
+        ],
+        "output_schema": {"sql": "repaired read-only SQL", "reason": "what was fixed"},
+    }
+    if resolved_metrics:
+        payload["resolved_metric_definitions"] = _human_contracts(resolved_metrics)
+    if hints is not None:
+        payload["legal_columns"] = hints
+    return [
+        {"role": "system", "content": SYSTEM_MESSAGE},
+        {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+    ]
+
+
+def generic_final_answer_messages(
+    question: str,
+    sql_result: dict[str, Any],
+    target_columns: list[str],
+    *,
+    result_shape: str = "scalar",
+    resolved_metrics: list[dict[str, Any]] | None = None,
+) -> list[dict[str, str]]:
+    if result_shape == "scalar":
+        requirements = [
+            "Copy the SQL column names and exact values from the single row into key_values; include all target_columns and no extra keys.",
+            "Do not round counts or invent derived values. The runtime will verify key_values against SQL.",
+        ]
+    else:
+        requirements = [
+            "Summarize the multi-row SQL result accurately and concisely in `answer`.",
+            "In `key_values`, include `row_count` (exact returned_rows) and any exact headline numbers copied verbatim from sql_result rows (do NOT invent numbers not present in sql_result).",
+            "Note any truncation or missing values in `limitations`.",
+        ]
+    payload: dict[str, Any] = {
+        "question": question,
+        "result_shape": result_shape,
+        "target_columns": target_columns,
+        "sql_result": json_safe(sql_result),
+        "requirements": requirements,
+        "output_schema": {
+            "answer": "concise evidence-grounded answer",
+            "key_values": {},
+            "limitations": [],
+        },
+    }
+    if resolved_metrics:
+        payload["resolved_metric_definitions"] = _human_contracts(resolved_metrics)
+    return [
+        {"role": "system", "content": SYSTEM_MESSAGE},
+        {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+    ]

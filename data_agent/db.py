@@ -35,17 +35,32 @@ TABLE_DESCRIPTIONS = {
 }
 
 
-def available_table_catalog(database_path: Optional[Path] = None) -> list[dict[str, str]]:
-    """Only advertise existing, allowed physical tables; never model-invent names."""
+def list_physical_tables(database_path: Optional[Path] = None) -> list[str]:
+    """Return all physical base tables in the main schema of the DuckDB database."""
     with read_only_connection(database_path) as connection:
-        existing = {row[0] for row in connection.execute(
-            "SELECT table_name FROM information_schema.tables "
-            "WHERE table_schema = 'main' AND table_type = 'BASE TABLE'"
-        ).fetchall()}
-    tables = sorted(existing & ALLOWED_TABLES)
+        return sorted(
+            row[0]
+            for row in connection.execute(
+                "SELECT table_name FROM information_schema.tables "
+                "WHERE table_schema = 'main' AND table_type = 'BASE TABLE'"
+            ).fetchall()
+        )
+
+
+def available_table_catalog(
+    database_path: Optional[Path] = None,
+    *,
+    allowed_tables: Optional[frozenset[str] | set[str]] = ALLOWED_TABLES,
+) -> list[dict[str, str]]:
+    """Advertise existing physical tables (restricted to allowed_tables when provided)."""
+    existing = set(list_physical_tables(database_path))
+    if allowed_tables is None:
+        tables = sorted(existing)
+    else:
+        tables = sorted(existing & set(allowed_tables))
     if not tables:
         raise ValueError("Database has no allowed business tables")
-    return [{"table": name, "description": TABLE_DESCRIPTIONS[name]} for name in tables]
+    return [{"table": name, "description": TABLE_DESCRIPTIONS.get(name, "")} for name in tables]
 
 
 def resolve_database_path(database_path: Optional[Path] = None) -> Path:
@@ -70,20 +85,40 @@ def read_only_connection(
         connection.close()
 
 
-def validate_table_name(table_name: str) -> str:
+def validate_table_name(
+    table_name: str,
+    *,
+    allowed_tables: Optional[frozenset[str] | set[str]] = ALLOWED_TABLES,
+    database_path: Optional[Path] = None,
+) -> str:
     if not isinstance(table_name, str):
         raise ValueError("table_name must be a string")
     normalized = table_name.strip().lower()
-    if normalized not in ALLOWED_TABLES:
+    if not normalized:
+        raise ValueError("table_name must be a non-empty string")
+    if allowed_tables is not None:
+        if normalized not in allowed_tables:
+            raise ValueError(
+                f"table {table_name!r} is not allowed; expected one of "
+                + ", ".join(sorted(allowed_tables))
+            )
+        return normalized
+    physical = {t.lower(): t for t in list_physical_tables(database_path)}
+    if normalized not in physical:
         raise ValueError(
-            f"table {table_name!r} is not allowed; expected one of "
-            + ", ".join(sorted(ALLOWED_TABLES))
+            f"table {table_name!r} does not exist; available tables: "
+            + ", ".join(sorted(physical.values()))
         )
-    return normalized
+    return physical[normalized]
 
 
-def table_columns(table_name: str, database_path: Optional[Path] = None) -> list[str]:
-    table = validate_table_name(table_name)
+def table_columns(
+    table_name: str,
+    database_path: Optional[Path] = None,
+    *,
+    allowed_tables: Optional[frozenset[str] | set[str]] = ALLOWED_TABLES,
+) -> list[str]:
+    table = validate_table_name(table_name, allowed_tables=allowed_tables, database_path=database_path)
     with read_only_connection(database_path) as connection:
         return [
             row[0]
