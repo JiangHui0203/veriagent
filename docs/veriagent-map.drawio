@@ -1,0 +1,1162 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" pages="9" type="device" compressed="false">
+  <diagram id="atlas" name="全量大画布 · 缩放阅读">
+    <mxGraphModel dx="1800" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3720" pageHeight="5960" background="#F7FAFD">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=16;spacingLeft=16;spacingRight=16;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="atlastop" value="&lt;div style=&quot;font-size:41px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VeriAgent  /  全量大画布&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;放大读实现和证据链接。上方是导航；下方两列是 6 个模块和 GT17 走查。&lt;/div&gt;">
+          <mxGeometry x="35" y="30" width="3650" height="110" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=0;spacingLeft=0;spacingRight=0;fillColor=#F7FAFD;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="home_sheet" value="">
+          <mxGeometry x="960" y="180" width="1800" height="1120" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="home_header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  00 /  ENGINEERING MAP&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VeriAgent 工程地图&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;从自然语言问数，到可以核查的计算证据&lt;/div&gt;">
+          <mxGeometry x="960" y="180" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=23;spacingLeft=23;spacingRight=23;fillColor=#F1F7FD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="home_onlinebg" value="&lt;div style=&quot;font-size:24px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;01–04  用户运行链路&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;用户运行路径：问数时按数据与规则执行。离线金标不参与。&lt;/div&gt;">
+          <mxGeometry x="1002" y="370" width="1716" height="298" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=23;spacingLeft=23;spacingRight=23;fillColor=#FFF7EC;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="home_offlinebg" value="&lt;div style=&quot;font-size:24px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;05–06  离线评测与开发迭代&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;开发路径：固定问题和答案，找出哪里错，再用同一标准检查改动。&lt;/div&gt;">
+          <mxGeometry x="1002" y="891" width="1716" height="261" as="geometry" />
+        </mxCell>
+        <UserObject id="home_on0" label="&lt;div style=&quot;font-size:26px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;01 工作台&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;导入数据 · 发起分析&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;结果、图表、历史和回执&lt;/div&gt;" link="data:page/id,m1">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=18;spacingLeft=18;spacingRight=18;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1026" y="495" width="374" height="136" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="home_on1" label="&lt;div style=&quot;font-size:26px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;02 数据与知识&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;工作区 · DuckDB · 数据画像&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;Olist 指标契约与混合检索&lt;/div&gt;" link="data:page/id,m2">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=18;spacingLeft=18;spacingRight=18;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1457" y="495" width="374" height="136" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="home_on2" label="&lt;div style=&quot;font-size:26px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;03 Agent 执行&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;固定流程 / MCP / Studio&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;生成只读 SQL、执行或拒答&lt;/div&gt;" link="data:page/id,m3">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=18;spacingLeft=18;spacingRight=18;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1888" y="495" width="374" height="136" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="home_on3" label="&lt;div style=&quot;font-size:26px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;04 校验与交付&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;审核回执 · 候选结果比较&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;交付、拒答或按规则分流&lt;/div&gt;" link="data:page/id,m4">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=18;spacingLeft=18;spacingRight=18;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="2319" y="495" width="374" height="136" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell id="home_oe0" parent="1" source="home_on0" target="home_on1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.49264705882352944;entryX=0.0;entryY=0.49264705882352944;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="home_oe1" parent="1" source="home_on1" target="home_on2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=1;exitX=1.0;exitY=0.49264705882352944;entryX=0.0;entryY=0.49264705882352944;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="home_oe2" parent="1" source="home_on2" target="home_on3" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.49264705882352944;entryX=0.0;entryY=0.49264705882352944;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <UserObject id="home_gt" label="&lt;div style=&quot;font-size:28px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;07 贯穿案例：GT17  ·  SQL 都执行成功，业务答案为什么不一样？&lt;/div&gt;&lt;div style=&quot;font-size:23px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;200.58：只算符合条件的付款行。     202.02：先筛订单，再算这些订单的全部付款。&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;打开案例页：从题面追到 SQL，再追到评分证据。&lt;/div&gt;" link="data:page/id,gt">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=20;spacingLeft=20;spacingRight=20;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1026" y="709" width="1668" height="142" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="home_ev" label="&lt;div style=&quot;font-size:26px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;05 离线评测&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;冻结 88 题 → 批量运行 → 核对列、数值、拒答 → 逐题定位错误&lt;/div&gt;" link="data:page/id,m5">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1027" y="1004" width="749" height="115" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="home_pt" label="&lt;div style=&quot;font-size:26px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;06 训练数据与后训练&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;独立训练题 → 教师/学生轨迹 → SFT/DPO → 冻结集复测&lt;/div&gt;" link="data:page/id,m6">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1943" y="1004" width="749" height="115" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell id="home_feed" parent="1" source="home_ev" target="home_pt" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=1;exitX=1.0;exitY=0.3130434782608696;entryX=0.0;entryY=0.3130434782608696;exitPerimeter=0;entryPerimeter=0;" value="错误诊断">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="home_backtest" parent="1" source="home_pt" target="home_ev" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=1;exitX=0.0;exitY=0.782608695652174;entryX=1.0;entryY=0.782608695652174;exitPerimeter=0;entryPerimeter=0;" value="同题复测">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=13;spacingLeft=13;spacingRight=13;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="home_legend" value="&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;读图方式  /  实线：主流程    虚线：查询上下文或反馈    原图卡片：打开模块页    ↗：查看代码或报告&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;源码快照 20b9c6b   ·   定位：开源研究型工作台 + 可复验的研究链路；不宣称生产部署。&lt;/div&gt;">
+          <mxGeometry x="1015" y="1181" width="1690" height="85" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=0;spacingLeft=0;spacingRight=0;fillColor=#F7FAFD;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m1_sheet" value="">
+          <mxGeometry x="35" y="1340" width="1800" height="1120" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m1_header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  01 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;工作台&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;把上传、提问与交付放在同一界面&lt;/div&gt;">
+          <mxGeometry x="35" y="1340" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="m1_back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1515" y="1377" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m1_card0" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;1.1  建立工作区&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：CSV / XLSX / Parquet 等支持格式&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：导入后建立独立工作区与数据画像&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：可选择、可复用的工作区&lt;/div&gt;">
+          <mxGeometry x="90" y="1556" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m1_src00" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;上传弹窗  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/frontend/src/components/UploadDialog.vue">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="110" y="1705" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m1_src01" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;导入 API  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/api/server.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="110" y="1758" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m1_card1" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;1.2  提问与执行&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：问题、工作区、运行选项&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：前端经 API 启动分析并接收事件&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：运行进度与候选结果&lt;/div&gt;">
+          <mxGeometry x="660" y="1556" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m1_src10" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;前端请求与流式接口  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/frontend/src/api.ts">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="680" y="1705" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m1_src11" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;SSE 服务端事件  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/api/server.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="680" y="1758" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m1_card2" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;1.3  展示和回看&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：结构化结果及审核回执&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：表格、图表和历史记录分开呈现&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：可阅读、可追查的交付&lt;/div&gt;">
+          <mxGeometry x="1230" y="1556" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m1_src20" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;工作台与历史面板  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/frontend/src/App.vue">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1250" y="1705" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m1_src21" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;审核回执组件  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/frontend/src/components/AuditReceiptPanel.vue">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1250" y="1758" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m1_flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="90" y="1860" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m1_flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;导入与选表&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;用户看到工作区，而不是一段 SQL&lt;/div&gt;">
+          <mxGeometry x="90" y="1936" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m1_flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;提问后接收事件&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;流式展示运行状态和结果&lt;/div&gt;">
+          <mxGeometry x="660" y="1936" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m1_flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;展开证据&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;能回看结果与审核回执&lt;/div&gt;">
+          <mxGeometry x="1230" y="1936" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="m1_fx0" parent="1" source="m1_flow0" target="m1_flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m1_fx1" parent="1" source="m1_flow1" target="m1_flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m1_boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;本地研究工作台；不把独立账号、多租户和账单专项导入当成已交付。&lt;/div&gt;">
+          <mxGeometry x="90" y="2107" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m1_foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="90" y="2278" width="1690" height="82" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=0;spacingLeft=0;spacingRight=0;fillColor=#F7FAFD;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m2_sheet" value="">
+          <mxGeometry x="1885" y="1340" width="1800" height="1120" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m2_header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  02 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;数据与知识&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;先回答有哪些数据、指标是什么意思&lt;/div&gt;">
+          <mxGeometry x="1885" y="1340" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="m2_back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="3365" y="1377" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m2_card0" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;2.1  导入与画像&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：数据文件&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：DuckDB 保存工作区数据，提取表与字段信息&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：可查询的表和数据画像&lt;/div&gt;">
+          <mxGeometry x="1940" y="1556" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m2_src00" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;导入器（支持格式）  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/workspace/ingestor.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1960" y="1705" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m2_src01" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;表画像  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/workspace/profiler.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1960" y="1758" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m2_card1" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;2.2  指标契约&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：自然语言里的指标和时间范围&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：查字段、时间覆盖和可执行指标约束&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：必需表、计算粒度、口径与适用边界&lt;/div&gt;">
+          <mxGeometry x="2510" y="1556" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m2_src10" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Olist 指标契约  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/tools/payment_contract.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="2530" y="1705" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m2_src11" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;工具与指标注册说明  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/docs/architecture.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="2530" y="1758" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m2_card2" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;2.3  本地混合检索&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：查询词&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：BM25 + 字符二元组相似度&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：指标计算要点及是否可执行的标识&lt;/div&gt;">
+          <mxGeometry x="3080" y="1556" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m2_src20" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;BM25 与字符相似度实现  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/tools/metric_search.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="3100" y="1705" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m2_src21" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;检索评测及 UA10 拒答案例  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/docs/metric_rag_evaluation.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="3100" y="1758" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m2_flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="1940" y="1860" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m2_flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;认识当前数据&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;有哪些表、字段和时间覆盖&lt;/div&gt;">
+          <mxGeometry x="1940" y="1936" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m2_flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;补充业务口径&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;哪些能直接算，哪些仅作参考&lt;/div&gt;">
+          <mxGeometry x="2510" y="1936" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m2_flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;交给运行层&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;字段结构与计算要点分别供给&lt;/div&gt;">
+          <mxGeometry x="3080" y="1936" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="m2_fx0" parent="1" source="m2_flow0" target="m2_flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m2_fx1" parent="1" source="m2_flow1" target="m2_flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m2_boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;Schema 描述数据结构；指标口径描述怎么算。检索命中不等于系统能算。&lt;/div&gt;">
+          <mxGeometry x="1940" y="2107" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m2_foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="1940" y="2278" width="1690" height="82" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=0;spacingLeft=0;spacingRight=0;fillColor=#F7FAFD;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m3_sheet" value="">
+          <mxGeometry x="35" y="2480" width="1800" height="1120" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m3_header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  03 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Agent 执行&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;把问题变成一次有边界的只读分析&lt;/div&gt;">
+          <mxGeometry x="35" y="2480" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="m3_back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1515" y="2517" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m3_card0" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;3.1  Olist · 固定流程&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：题面与指标契约&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：按既定步骤分析、生成 SQL、执行并有限修复&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：SQL、结果或终止状态&lt;/div&gt;">
+          <mxGeometry x="90" y="2696" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m3_src00" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;minimal 执行器  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/runner/minimal_runner.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="110" y="2845" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m3_card1" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;3.2  Olist · 原生工具调用&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：题面与工具定义&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：模型选择工具，经 MCP 调用并受轮次约束&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：工具事件、SQL、结果或拒答&lt;/div&gt;">
+          <mxGeometry x="660" y="2696" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m3_src10" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;工具调用执行器  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/runner/tool_calling.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="680" y="2845" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m3_src11" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;工具与协议说明  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/docs/architecture.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="680" y="2898" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m3_card2" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;3.3  Studio · 通用工作区&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：问题、导入表结构与画像&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：依据当前工作区生成和执行查询&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：多列或多行结果、失败证据或数据缺口&lt;/div&gt;">
+          <mxGeometry x="1230" y="2696" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m3_src20" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Studio 执行器  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/harness/generic_runtime.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1250" y="2845" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m3_src21" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;通用工作区测试  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/tests/test_generic_workspace_harness.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1250" y="2898" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m3_flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="90" y="3000" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m3_flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;可算时执行&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;用只读查询取得结果&lt;/div&gt;">
+          <mxGeometry x="90" y="3076" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m3_flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;证据不足时停下&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;例如指标只有参考口径，不能假装支持&lt;/div&gt;">
+          <mxGeometry x="660" y="3076" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m3_flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;产出事件与状态&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;交给回执层，或供离线评分&lt;/div&gt;">
+          <mxGeometry x="1230" y="3076" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="m3_fx0" parent="1" source="m3_flow0" target="m3_flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m3_fx1" parent="1" source="m3_flow1" target="m3_flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m3_boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;三种执行路径不是串行步骤。禁止把 Olist 的有限指标表画成 Studio 对任意业务的固定规则。&lt;/div&gt;">
+          <mxGeometry x="90" y="3247" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m3_foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="90" y="3418" width="1690" height="82" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=0;spacingLeft=0;spacingRight=0;fillColor=#F7FAFD;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m4_sheet" value="">
+          <mxGeometry x="1885" y="2480" width="1800" height="1120" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m4_header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  04 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;校验与交付&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;核对能核对的，暴露尚不能确定的&lt;/div&gt;">
+          <mxGeometry x="1885" y="2480" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="m4_back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="3365" y="2517" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m4_card0" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;4.1  生成审核回执&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：SQL、执行结果与中间证据&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：SQLGlot AST 结构分析 + 只读 DuckDB 探针&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：范围、关联与基数等可检查证据&lt;/div&gt;">
+          <mxGeometry x="1940" y="2696" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m4_src00" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;回执构建  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/harness/audit_receipt.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1960" y="2845" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m4_src01" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;历史回执样例  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/reports/harness_v3_offline_receipt_preview.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1960" y="2898" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m4_card1" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;4.2  比较候选结果&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：多路样本和执行结果&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：Studio 归一化显示差异，再按结果聚类&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：一致票数与分歧细节&lt;/div&gt;">
+          <mxGeometry x="2510" y="2696" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m4_src10" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Studio 归一化与聚类  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/harness/generic_runtime.py#L460-L525">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="2530" y="2845" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m4_src11" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Olist 分流逻辑  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/harness/routing.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="2530" y="2898" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m4_card2" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;4.3  分流与交付&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：证据与投票状态&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：按运行模式交付、拒答或升级&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：结果及证据，而不是正确性背书&lt;/div&gt;">
+          <mxGeometry x="3080" y="2696" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m4_src20" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Harness 编排与输出  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/harness/runner.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="3100" y="2845" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m4_src21" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;实现与实测边界  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/README.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="3100" y="2898" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m4_flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="1940" y="3000" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m4_flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;收集可检查证据&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;保留执行与 SQL 结构信息&lt;/div&gt;">
+          <mxGeometry x="1940" y="3076" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m4_flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;区分显示与数值&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;如 2018-01 与 2018-01-01 的表示差异&lt;/div&gt;">
+          <mxGeometry x="2510" y="3076" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m4_flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;按规则交付&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;不以模型自述或票数充当金标&lt;/div&gt;">
+          <mxGeometry x="3080" y="3076" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="m4_fx0" parent="1" source="m4_flow0" target="m4_flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m4_fx1" parent="1" source="m4_flow1" target="m4_flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m4_boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;67.05% 是历史 n=1 离线专家回放；不是人工复核、在线多路投票或真实业务正确性的实测结果。&lt;/div&gt;">
+          <mxGeometry x="1940" y="3247" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m4_foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="1940" y="3418" width="1690" height="82" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=0;spacingLeft=0;spacingRight=0;fillColor=#F7FAFD;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m5_sheet" value="">
+          <mxGeometry x="35" y="3620" width="1800" height="1120" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m5_header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  05 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;离线评测&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;系统表现能被复跑、评分和归因&lt;/div&gt;">
+          <mxGeometry x="35" y="3620" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="m5_back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1515" y="3657" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m5_card0" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;5.1  冻结数据与参考&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：Olist、题目、参考 SQL&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：固定题集、执行参考 SQL，题面与参考分开&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：可重复使用的冻结评测目录&lt;/div&gt;">
+          <mxGeometry x="90" y="3836" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m5_src00" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;冻结目录与参考生成  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/evaluation/extended_catalog.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="110" y="3985" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m5_card1" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;5.2  逐题运行与评分&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：题面进 Agent，金标进评分器&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：对结果列、数值、可答/应拒做确定性检查&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：SQL 执行状态、是否通过、失败类型&lt;/div&gt;">
+          <mxGeometry x="660" y="3836" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m5_src10" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;批量运行入口  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/scripts/data_agent/benchmark_runner.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="680" y="3985" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m5_src11" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;确定性评分逻辑  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/evaluation/benchmark_scoring.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="680" y="4038" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m5_card2" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;5.3  报告与诊断&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：Trace 与配对结果&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：逐题对照修复/退化；独立校准模型裁判&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：回归报告与待处理错误类别&lt;/div&gt;">
+          <mxGeometry x="1230" y="3836" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m5_src20" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;同题配对差分  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/evaluation/regression_report.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1250" y="3985" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m5_src21" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;主回归报告  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/reports/benchmark_v1_to_v2_regression.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1250" y="4038" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m5_flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="90" y="4140" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m5_flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;同题跑两套版本&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;例如 DeepSeek v1 与 v2 流程对照&lt;/div&gt;">
+          <mxGeometry x="90" y="4216" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m5_flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;先区分执行与正确&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;可答题查数值，应拒题查拒答&lt;/div&gt;">
+          <mxGeometry x="660" y="4216" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m5_flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;聚合配对差分&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;修复与退化分开记录&lt;/div&gt;">
+          <mxGeometry x="1230" y="4216" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="m5_fx0" parent="1" source="m5_flow0" target="m5_flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m5_fx1" parent="1" source="m5_flow1" target="m5_flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m5_boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;同一冻结集、同模型的 Agent 流程对照是 50/88 → 75/88；它不等于 SFT 提升。模型裁判不替代确定性通过标签。&lt;/div&gt;">
+          <mxGeometry x="90" y="4387" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m5_foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="90" y="4558" width="1690" height="82" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=0;spacingLeft=0;spacingRight=0;fillColor=#F7FAFD;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m6_sheet" value="">
+          <mxGeometry x="1885" y="3620" width="1800" height="1120" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m6_header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  06 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;训练数据与后训练&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;把评测发现转成训练素材，再独立复测&lt;/div&gt;">
+          <mxGeometry x="1885" y="3620" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="m6_back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="3365" y="3657" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m6_card0" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;6.1  构建训练题&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：独立题型与真实错误类别&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：构造 420 道训练题并检查 AST 模板交叉&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：独立训练目录&lt;/div&gt;">
+          <mxGeometry x="1940" y="3836" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m6_src00" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;新训练题目录  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/post_training/catalog_v2.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1960" y="3985" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m6_src01" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;AST 模板交叉检查  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/post_training/contamination.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1960" y="4038" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m6_card1" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;6.2  构造阶段级样本&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：教师轨迹与学生正确、错误轨迹&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：导出优质 SFT 样本和同前缀 SQL 偏好对&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：970 条 SFT 样本、214 对 DPO 偏好对&lt;/div&gt;">
+          <mxGeometry x="2510" y="3836" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m6_src10" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;阶段级轨迹  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/post_training/stage_traces.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="2530" y="3985" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m6_src11" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;偏好对构造  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/post_training/preferences.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="2530" y="4038" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m6_card2" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;6.3  训练与冻结复测&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：SFT / DPO 数据和 Qwen3-8B&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：LoRA 训练；固定 88 题对照&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：Base 28/88；SFT-v2 44/88；DPO-v2 41/88&lt;/div&gt;">
+          <mxGeometry x="3080" y="3836" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="m6_src20" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;训练与回测复盘  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/docs/post_training_report.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="3100" y="3985" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="m6_src21" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;A100/OpenPAI 说明  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/post_training/openpai_v2.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="3100" y="4038" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m6_flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="1940" y="4140" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m6_flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;独立准备训练素材&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;不是把冻结测试题拿去训练&lt;/div&gt;">
+          <mxGeometry x="1940" y="4216" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m6_flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;分别构造监督信号&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;SFT 与 DPO 使用不同样本与目标&lt;/div&gt;">
+          <mxGeometry x="2510" y="4216" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m6_flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;回同一冻结集比较&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;对照 Base、SFT-v2 和 DPO-v2&lt;/div&gt;">
+          <mxGeometry x="3080" y="4216" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="m6_fx0" parent="1" source="m6_flow0" target="m6_flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m6_fx1" parent="1" source="m6_flow1" target="m6_flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m6_boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;28→44 归 SFT-v2。DPO-v2 的旧负例比例是可能原因，不是独立验证过的因果结论。&lt;/div&gt;">
+          <mxGeometry x="1940" y="4387" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="m6_foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="1940" y="4558" width="1690" height="82" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=0;spacingLeft=0;spacingRight=0;fillColor=#F7FAFD;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="gt_sheet" value="">
+          <mxGeometry x="960" y="4790" width="1800" height="1120" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="gt_header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  07 /  END-TO-END TRACE&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;GT17：能执行，不等于算对&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;同一个业务问题，两种合法 SQL，差的是筛选和汇总的粒度&lt;/div&gt;">
+          <mxGeometry x="960" y="4790" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="gt_back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="2440" y="4827" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=23;spacingLeft=23;spacingRight=23;fillColor=#EAF3FC;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="gt_q" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;题目：2017 年 MG 州已签收、使用信用卡分期 ≥ 3 期的订单，平均每单支付多少？&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;同一冻结测试使用同一题面。Agent 运行时没有参考答案。&lt;/div&gt;">
+          <mxGeometry x="1015" y="4983" width="1690" height="120" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=25;spacingLeft=25;spacingRight=25;fillColor=#FFF1DC;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="gt_bad" value="&lt;div style=&quot;font-size:31px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;错误路线  /  200.58&lt;/div&gt;&lt;div style=&quot;font-size:23px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;先过滤付款行：只保留分期满足条件的记录。&lt;/div&gt;&lt;div style=&quot;font-size:23px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;再按订单汇总并平均，其他付款行被漏掉。&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;SQL 执行成功，但算的不是题目要求的指标。&lt;/div&gt;">
+          <mxGeometry x="1015" y="5160" width="780" height="211" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=25;spacingLeft=25;spacingRight=25;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="gt_good" value="&lt;div style=&quot;font-size:31px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;正确路线  /  202.02&lt;/div&gt;&lt;div style=&quot;font-size:23px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;先筛订单：订单只要有符合条件的分期付款就入选。&lt;/div&gt;&lt;div style=&quot;font-size:23px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;再汇总入选订单的全部付款，最后取每单平均。&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;结果与这道题的冻结参考值一致。&lt;/div&gt;">
+          <mxGeometry x="1925" y="5160" width="780" height="211" as="geometry" />
+        </mxCell>
+        <mxCell id="gt_qbad" parent="1" source="gt_q" target="gt_bad" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#6789AB;fontColor=#6789AB;labelBackgroundColor=#FFF7EC;dashed=0;exitX=0.23076923076923078;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gt_qgood" parent="1" source="gt_q" target="gt_good" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#6789AB;fontColor=#6789AB;labelBackgroundColor=#FFF7EC;dashed=0;exitX=0.7692307692307693;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=23;spacingLeft=23;spacingRight=23;fillColor=#EAF3FC;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="gt_judge" value="&lt;div style=&quot;font-size:27px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;离线评分：先记录执行是否成功，再比对结果列与数值&lt;/div&gt;&lt;div style=&quot;font-size:21px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;对 GT17 而言，200.58 被判错，202.02 通过。线上没有参考答案时，回执最多提供筛选与汇总依据，&lt;/div&gt;&lt;div style=&quot;font-size:21px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;不能代替业务方确认：到底是筛付款行，还是筛订单。&lt;/div&gt;">
+          <mxGeometry x="1015" y="5426" width="1690" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="gt_bj" parent="1" source="gt_bad" target="gt_judge" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#6789AB;fontColor=#6789AB;labelBackgroundColor=#FFF7EC;dashed=0;exitX=0.5;exitY=1.0;entryX=0.23076923076923078;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gt_gj" parent="1" source="gt_good" target="gt_judge" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#6789AB;fontColor=#6789AB;labelBackgroundColor=#FFF7EC;dashed=0;exitX=0.5;exitY=1.0;entryX=0.7692307692307693;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <UserObject id="gt_case" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;GT17 案例和两段 SQL  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/README.md#两个直观案例为什么需要确定性评测与审核回执">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1015" y="5651" width="500" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="gt_diff" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;冻结回归与逐题证据  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/reports/benchmark_v1_to_v2_regression.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1585" y="5651" width="500" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="gt_score" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;评分器入口  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/evaluation/benchmark_scoring.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="2155" y="5651" width="550" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="gt_harbor" label="&lt;div style=&quot;font-size:16px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;延伸：支付资格 Harbor 格式任务结合了 GT17 与日末边界错误；记录的是本地 Docker 回归，不是原生 Harbor CLI 实测。  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/harbor_tasks/payment-qualification/README.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1015" y="5731" width="1690" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="home" name="00 工程地图">
+    <mxGraphModel dx="1800" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1120" background="#F7FAFD">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  00 /  ENGINEERING MAP&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VeriAgent 工程地图&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;从自然语言问数，到可以核查的计算证据&lt;/div&gt;">
+          <mxGeometry x="0" y="0" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=23;spacingLeft=23;spacingRight=23;fillColor=#F1F7FD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="onlinebg" value="&lt;div style=&quot;font-size:24px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;01–04  用户运行链路&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;用户运行路径：问数时按数据与规则执行。离线金标不参与。&lt;/div&gt;">
+          <mxGeometry x="42" y="190" width="1716" height="298" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=23;spacingLeft=23;spacingRight=23;fillColor=#FFF7EC;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="offlinebg" value="&lt;div style=&quot;font-size:24px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;05–06  离线评测与开发迭代&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;开发路径：固定问题和答案，找出哪里错，再用同一标准检查改动。&lt;/div&gt;">
+          <mxGeometry x="42" y="711" width="1716" height="261" as="geometry" />
+        </mxCell>
+        <UserObject id="on0" label="&lt;div style=&quot;font-size:26px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;01 工作台&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;导入数据 · 发起分析&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;结果、图表、历史和回执&lt;/div&gt;" link="data:page/id,m1">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=18;spacingLeft=18;spacingRight=18;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="66" y="315" width="374" height="136" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="on1" label="&lt;div style=&quot;font-size:26px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;02 数据与知识&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;工作区 · DuckDB · 数据画像&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;Olist 指标契约与混合检索&lt;/div&gt;" link="data:page/id,m2">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=18;spacingLeft=18;spacingRight=18;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="497" y="315" width="374" height="136" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="on2" label="&lt;div style=&quot;font-size:26px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;03 Agent 执行&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;固定流程 / MCP / Studio&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;生成只读 SQL、执行或拒答&lt;/div&gt;" link="data:page/id,m3">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=18;spacingLeft=18;spacingRight=18;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="928" y="315" width="374" height="136" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="on3" label="&lt;div style=&quot;font-size:26px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;04 校验与交付&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;审核回执 · 候选结果比较&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;交付、拒答或按规则分流&lt;/div&gt;" link="data:page/id,m4">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=18;spacingLeft=18;spacingRight=18;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1359" y="315" width="374" height="136" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell id="oe0" parent="1" source="on0" target="on1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.49264705882352944;entryX=0.0;entryY=0.49264705882352944;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="oe1" parent="1" source="on1" target="on2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=1;exitX=1.0;exitY=0.49264705882352944;entryX=0.0;entryY=0.49264705882352944;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="oe2" parent="1" source="on2" target="on3" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.49264705882352944;entryX=0.0;entryY=0.49264705882352944;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <UserObject id="gt" label="&lt;div style=&quot;font-size:28px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;07 贯穿案例：GT17  ·  SQL 都执行成功，业务答案为什么不一样？&lt;/div&gt;&lt;div style=&quot;font-size:23px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;200.58：只算符合条件的付款行。     202.02：先筛订单，再算这些订单的全部付款。&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;打开案例页：从题面追到 SQL，再追到评分证据。&lt;/div&gt;" link="data:page/id,gt">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=20;spacingLeft=20;spacingRight=20;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="66" y="529" width="1668" height="142" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="ev" label="&lt;div style=&quot;font-size:26px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;05 离线评测&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;冻结 88 题 → 批量运行 → 核对列、数值、拒答 → 逐题定位错误&lt;/div&gt;" link="data:page/id,m5">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="67" y="824" width="749" height="115" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="pt" label="&lt;div style=&quot;font-size:26px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;06 训练数据与后训练&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;独立训练题 → 教师/学生轨迹 → SFT/DPO → 冻结集复测&lt;/div&gt;" link="data:page/id,m6">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="983" y="824" width="749" height="115" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell id="feed" parent="1" source="ev" target="pt" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=1;exitX=1.0;exitY=0.3130434782608696;entryX=0.0;entryY=0.3130434782608696;exitPerimeter=0;entryPerimeter=0;" value="错误诊断">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="backtest" parent="1" source="pt" target="ev" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=1;exitX=0.0;exitY=0.782608695652174;entryX=1.0;entryY=0.782608695652174;exitPerimeter=0;entryPerimeter=0;" value="同题复测">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=13;spacingLeft=13;spacingRight=13;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="legend" value="&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;读图方式  /  实线：主流程    虚线：查询上下文或反馈    原图卡片：打开模块页    ↗：查看代码或报告&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;源码快照 20b9c6b   ·   定位：开源研究型工作台 + 可复验的研究链路；不宣称生产部署。&lt;/div&gt;">
+          <mxGeometry x="55" y="1001" width="1690" height="85" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="m1" name="01 工作台">
+    <mxGraphModel dx="1800" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1120" background="#F7FAFD">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  01 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;工作台&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;把上传、提问与交付放在同一界面&lt;/div&gt;">
+          <mxGeometry x="0" y="0" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1480" y="37" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card0" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;1.1  建立工作区&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：CSV / XLSX / Parquet 等支持格式&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：导入后建立独立工作区与数据画像&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：可选择、可复用的工作区&lt;/div&gt;">
+          <mxGeometry x="55" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src00" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;上传弹窗  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/frontend/src/components/UploadDialog.vue">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="75" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src01" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;导入 API  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/api/server.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="75" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card1" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;1.2  提问与执行&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：问题、工作区、运行选项&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：前端经 API 启动分析并接收事件&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：运行进度与候选结果&lt;/div&gt;">
+          <mxGeometry x="625" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src10" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;前端请求与流式接口  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/frontend/src/api.ts">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src11" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;SSE 服务端事件  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/api/server.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card2" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;1.3  展示和回看&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：结构化结果及审核回执&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：表格、图表和历史记录分开呈现&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：可阅读、可追查的交付&lt;/div&gt;">
+          <mxGeometry x="1195" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src20" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;工作台与历史面板  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/frontend/src/App.vue">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src21" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;审核回执组件  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/frontend/src/components/AuditReceiptPanel.vue">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="55" y="520" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;导入与选表&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;用户看到工作区，而不是一段 SQL&lt;/div&gt;">
+          <mxGeometry x="55" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;提问后接收事件&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;流式展示运行状态和结果&lt;/div&gt;">
+          <mxGeometry x="625" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;展开证据&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;能回看结果与审核回执&lt;/div&gt;">
+          <mxGeometry x="1195" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="fx0" parent="1" source="flow0" target="flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fx1" parent="1" source="flow1" target="flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;本地研究工作台；不把独立账号、多租户和账单专项导入当成已交付。&lt;/div&gt;">
+          <mxGeometry x="55" y="767" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="55" y="938" width="1690" height="82" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="m2" name="02 数据与知识">
+    <mxGraphModel dx="1800" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1120" background="#F7FAFD">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  02 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;数据与知识&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;先回答有哪些数据、指标是什么意思&lt;/div&gt;">
+          <mxGeometry x="0" y="0" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1480" y="37" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card0" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;2.1  导入与画像&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：数据文件&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：DuckDB 保存工作区数据，提取表与字段信息&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：可查询的表和数据画像&lt;/div&gt;">
+          <mxGeometry x="55" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src00" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;导入器（支持格式）  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/workspace/ingestor.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="75" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src01" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;表画像  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/workspace/profiler.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="75" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card1" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;2.2  指标契约&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：自然语言里的指标和时间范围&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：查字段、时间覆盖和可执行指标约束&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：必需表、计算粒度、口径与适用边界&lt;/div&gt;">
+          <mxGeometry x="625" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src10" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Olist 指标契约  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/tools/payment_contract.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src11" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;工具与指标注册说明  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/docs/architecture.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card2" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;2.3  本地混合检索&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：查询词&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：BM25 + 字符二元组相似度&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：指标计算要点及是否可执行的标识&lt;/div&gt;">
+          <mxGeometry x="1195" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src20" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;BM25 与字符相似度实现  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/tools/metric_search.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src21" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;检索评测及 UA10 拒答案例  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/docs/metric_rag_evaluation.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="55" y="520" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;认识当前数据&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;有哪些表、字段和时间覆盖&lt;/div&gt;">
+          <mxGeometry x="55" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;补充业务口径&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;哪些能直接算，哪些仅作参考&lt;/div&gt;">
+          <mxGeometry x="625" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;交给运行层&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;字段结构与计算要点分别供给&lt;/div&gt;">
+          <mxGeometry x="1195" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="fx0" parent="1" source="flow0" target="flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fx1" parent="1" source="flow1" target="flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;Schema 描述数据结构；指标口径描述怎么算。检索命中不等于系统能算。&lt;/div&gt;">
+          <mxGeometry x="55" y="767" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="55" y="938" width="1690" height="82" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="m3" name="03 Agent 执行">
+    <mxGraphModel dx="1800" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1120" background="#F7FAFD">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  03 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Agent 执行&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;把问题变成一次有边界的只读分析&lt;/div&gt;">
+          <mxGeometry x="0" y="0" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1480" y="37" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card0" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;3.1  Olist · 固定流程&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：题面与指标契约&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：按既定步骤分析、生成 SQL、执行并有限修复&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：SQL、结果或终止状态&lt;/div&gt;">
+          <mxGeometry x="55" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src00" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;minimal 执行器  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/runner/minimal_runner.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="75" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card1" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;3.2  Olist · 原生工具调用&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：题面与工具定义&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：模型选择工具，经 MCP 调用并受轮次约束&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：工具事件、SQL、结果或拒答&lt;/div&gt;">
+          <mxGeometry x="625" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src10" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;工具调用执行器  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/runner/tool_calling.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src11" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;工具与协议说明  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/docs/architecture.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card2" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;3.3  Studio · 通用工作区&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：问题、导入表结构与画像&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：依据当前工作区生成和执行查询&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：多列或多行结果、失败证据或数据缺口&lt;/div&gt;">
+          <mxGeometry x="1195" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src20" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Studio 执行器  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/harness/generic_runtime.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src21" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;通用工作区测试  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/tests/test_generic_workspace_harness.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="55" y="520" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;可算时执行&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;用只读查询取得结果&lt;/div&gt;">
+          <mxGeometry x="55" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;证据不足时停下&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;例如指标只有参考口径，不能假装支持&lt;/div&gt;">
+          <mxGeometry x="625" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;产出事件与状态&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;交给回执层，或供离线评分&lt;/div&gt;">
+          <mxGeometry x="1195" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="fx0" parent="1" source="flow0" target="flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fx1" parent="1" source="flow1" target="flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;三种执行路径不是串行步骤。禁止把 Olist 的有限指标表画成 Studio 对任意业务的固定规则。&lt;/div&gt;">
+          <mxGeometry x="55" y="767" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="55" y="938" width="1690" height="82" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="m4" name="04 校验与交付">
+    <mxGraphModel dx="1800" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1120" background="#F7FAFD">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  04 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;校验与交付&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;核对能核对的，暴露尚不能确定的&lt;/div&gt;">
+          <mxGeometry x="0" y="0" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1480" y="37" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card0" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;4.1  生成审核回执&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：SQL、执行结果与中间证据&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：SQLGlot AST 结构分析 + 只读 DuckDB 探针&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：范围、关联与基数等可检查证据&lt;/div&gt;">
+          <mxGeometry x="55" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src00" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;回执构建  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/harness/audit_receipt.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="75" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src01" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;历史回执样例  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/reports/harness_v3_offline_receipt_preview.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="75" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card1" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;4.2  比较候选结果&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：多路样本和执行结果&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：Studio 归一化显示差异，再按结果聚类&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：一致票数与分歧细节&lt;/div&gt;">
+          <mxGeometry x="625" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src10" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Studio 归一化与聚类  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/harness/generic_runtime.py#L460-L525">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src11" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Olist 分流逻辑  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/harness/routing.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#EAF3FC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card2" value="&lt;div style=&quot;font-size:27px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;4.3  分流与交付&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：证据与投票状态&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：按运行模式交付、拒答或升级&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：结果及证据，而不是正确性背书&lt;/div&gt;">
+          <mxGeometry x="1195" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src20" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;Harness 编排与输出  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/data_agent/harness/runner.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src21" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;实现与实测边界  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/README.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="55" y="520" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;收集可检查证据&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;保留执行与 SQL 结构信息&lt;/div&gt;">
+          <mxGeometry x="55" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;区分显示与数值&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;如 2018-01 与 2018-01-01 的表示差异&lt;/div&gt;">
+          <mxGeometry x="625" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;按规则交付&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;不以模型自述或票数充当金标&lt;/div&gt;">
+          <mxGeometry x="1195" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="fx0" parent="1" source="flow0" target="flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fx1" parent="1" source="flow1" target="flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#174F8F;fontColor=#174F8F;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;67.05% 是历史 n=1 离线专家回放；不是人工复核、在线多路投票或真实业务正确性的实测结果。&lt;/div&gt;">
+          <mxGeometry x="55" y="767" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="55" y="938" width="1690" height="82" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="m5" name="05 离线评测">
+    <mxGraphModel dx="1800" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1120" background="#F7FAFD">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  05 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;离线评测&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;系统表现能被复跑、评分和归因&lt;/div&gt;">
+          <mxGeometry x="0" y="0" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1480" y="37" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card0" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;5.1  冻结数据与参考&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：Olist、题目、参考 SQL&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：固定题集、执行参考 SQL，题面与参考分开&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：可重复使用的冻结评测目录&lt;/div&gt;">
+          <mxGeometry x="55" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src00" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;冻结目录与参考生成  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/evaluation/extended_catalog.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="75" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card1" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;5.2  逐题运行与评分&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：题面进 Agent，金标进评分器&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：对结果列、数值、可答/应拒做确定性检查&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：SQL 执行状态、是否通过、失败类型&lt;/div&gt;">
+          <mxGeometry x="625" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src10" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;批量运行入口  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/scripts/data_agent/benchmark_runner.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src11" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;确定性评分逻辑  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/evaluation/benchmark_scoring.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card2" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;5.3  报告与诊断&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：Trace 与配对结果&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：逐题对照修复/退化；独立校准模型裁判&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：回归报告与待处理错误类别&lt;/div&gt;">
+          <mxGeometry x="1195" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src20" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;同题配对差分  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/evaluation/regression_report.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src21" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;主回归报告  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/reports/benchmark_v1_to_v2_regression.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="55" y="520" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;同题跑两套版本&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;例如 DeepSeek v1 与 v2 流程对照&lt;/div&gt;">
+          <mxGeometry x="55" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;先区分执行与正确&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;可答题查数值，应拒题查拒答&lt;/div&gt;">
+          <mxGeometry x="625" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;聚合配对差分&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;修复与退化分开记录&lt;/div&gt;">
+          <mxGeometry x="1195" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="fx0" parent="1" source="flow0" target="flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fx1" parent="1" source="flow1" target="flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;同一冻结集、同模型的 Agent 流程对照是 50/88 → 75/88；它不等于 SFT 提升。模型裁判不替代确定性通过标签。&lt;/div&gt;">
+          <mxGeometry x="55" y="767" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="55" y="938" width="1690" height="82" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="m6" name="06 训练数据与后训练">
+    <mxGraphModel dx="1800" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1120" background="#F7FAFD">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  06 / 模块详图&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;训练数据与后训练&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;把评测发现转成训练素材，再独立复测&lt;/div&gt;">
+          <mxGeometry x="0" y="0" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1480" y="37" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card0" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;6.1  构建训练题&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：独立题型与真实错误类别&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：构造 420 道训练题并检查 AST 模板交叉&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：独立训练目录&lt;/div&gt;">
+          <mxGeometry x="55" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src00" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;新训练题目录  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/post_training/catalog_v2.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="75" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src01" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;AST 模板交叉检查  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/post_training/contamination.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="75" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card1" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;6.2  构造阶段级样本&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：教师轨迹与学生正确、错误轨迹&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：导出优质 SFT 样本和同前缀 SQL 偏好对&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：970 条 SFT 样本、214 对 DPO 偏好对&lt;/div&gt;">
+          <mxGeometry x="625" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src10" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;阶段级轨迹  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/post_training/stage_traces.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src11" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;偏好对构造  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/post_training/preferences.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="645" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=24;spacingLeft=24;spacingRight=24;fillColor=#FFF1DC;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="card2" value="&lt;div style=&quot;font-size:27px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;6.3  训练与冻结复测&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输入：SFT / DPO 数据和 Qwen3-8B&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;实现：LoRA 训练；固定 88 题对照&lt;/div&gt;&lt;div style=&quot;font-size:19px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;输出：Base 28/88；SFT-v2 44/88；DPO-v2 41/88&lt;/div&gt;">
+          <mxGeometry x="1195" y="216" width="550" height="260" as="geometry" />
+        </mxCell>
+        <UserObject id="src20" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;训练与回测复盘  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/docs/post_training_report.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="365" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="src21" label="&lt;div style=&quot;font-size:16px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;A100/OpenPAI 说明  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/post_training/openpai_v2.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1215" y="418" width="510" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flowhead" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;这部分如何接入项目&lt;/div&gt;">
+          <mxGeometry x="55" y="520" width="1690" height="60" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow0" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;独立准备训练素材&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;不是把冻结测试题拿去训练&lt;/div&gt;">
+          <mxGeometry x="55" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow1" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;分别构造监督信号&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;SFT 与 DPO 使用不同样本与目标&lt;/div&gt;">
+          <mxGeometry x="625" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=19;spacingLeft=19;spacingRight=19;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="flow2" value="&lt;div style=&quot;font-size:22px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;回同一冻结集比较&lt;/div&gt;&lt;div style=&quot;font-size:17px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;对照 Base、SFT-v2 和 DPO-v2&lt;/div&gt;">
+          <mxGeometry x="1195" y="596" width="510" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="fx0" parent="1" source="flow0" target="flow1" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fx1" parent="1" source="flow1" target="flow2" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#8B5016;fontColor=#8B5016;labelBackgroundColor=#FFF7EC;dashed=0;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=22;spacingLeft=22;spacingRight=22;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="boundary" value="&lt;div style=&quot;font-size:21px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;能力边界 / 防止误读&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;28→44 归 SFT-v2。DPO-v2 的旧负例比例是可能原因，不是独立验证过的因果结论。&lt;/div&gt;">
+          <mxGeometry x="55" y="767" width="1690" height="132" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=15;spacingLeft=15;spacingRight=15;fillColor=#F7FAFD;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="foot" value="&lt;div style=&quot;font-size:16px;color:#64788B;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;来源为公开代码快照 20b9c6b；箭头为理解顺序，不代表三个功能一定串行。&lt;/div&gt;">
+          <mxGeometry x="55" y="938" width="1690" height="82" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="gt" name="07 GT17 走查">
+    <mxGraphModel dx="1800" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1120" background="#F7FAFD">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=40;spacingLeft=40;spacingRight=40;fillColor=#162A43;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="header" value="&lt;div style=&quot;font-size:16px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;VERIAGENT  /  07 /  END-TO-END TRACE&lt;/div&gt;&lt;div style=&quot;font-size:43px;color:#FFFFFF;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;GT17：能执行，不等于算对&lt;/div&gt;&lt;div style=&quot;font-size:22px;color:#FFFFFF;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;同一个业务问题，两种合法 SQL，差的是筛选和汇总的粒度&lt;/div&gt;">
+          <mxGeometry x="0" y="0" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <UserObject id="back" label="&lt;div style=&quot;font-size:17px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;返回 00 总览&lt;/div&gt;" link="data:page/id,home">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=13;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=14;spacingLeft=14;spacingRight=14;fillColor=#FFFFFF;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1480" y="37" width="275" height="56" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=23;spacingLeft=23;spacingRight=23;fillColor=#EAF3FC;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="q" value="&lt;div style=&quot;font-size:26px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;题目：2017 年 MG 州已签收、使用信用卡分期 ≥ 3 期的订单，平均每单支付多少？&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;同一冻结测试使用同一题面。Agent 运行时没有参考答案。&lt;/div&gt;">
+          <mxGeometry x="55" y="193" width="1690" height="120" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=25;spacingLeft=25;spacingRight=25;fillColor=#FFF1DC;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="bad" value="&lt;div style=&quot;font-size:31px;color:#8B5016;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;错误路线  /  200.58&lt;/div&gt;&lt;div style=&quot;font-size:23px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;先过滤付款行：只保留分期满足条件的记录。&lt;/div&gt;&lt;div style=&quot;font-size:23px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;再按订单汇总并平均，其他付款行被漏掉。&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;SQL 执行成功，但算的不是题目要求的指标。&lt;/div&gt;">
+          <mxGeometry x="55" y="370" width="780" height="211" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=25;spacingLeft=25;spacingRight=25;fillColor=#E7F6F2;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="good" value="&lt;div style=&quot;font-size:31px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;正确路线  /  202.02&lt;/div&gt;&lt;div style=&quot;font-size:23px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;先筛订单：订单只要有符合条件的分期付款就入选。&lt;/div&gt;&lt;div style=&quot;font-size:23px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;再汇总入选订单的全部付款，最后取每单平均。&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#486581;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;结果与这道题的冻结参考值一致。&lt;/div&gt;">
+          <mxGeometry x="965" y="370" width="780" height="211" as="geometry" />
+        </mxCell>
+        <mxCell id="qbad" parent="1" source="q" target="bad" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#6789AB;fontColor=#6789AB;labelBackgroundColor=#FFF7EC;dashed=0;exitX=0.23076923076923078;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="qgood" parent="1" source="q" target="good" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#6789AB;fontColor=#6789AB;labelBackgroundColor=#FFF7EC;dashed=0;exitX=0.7692307692307693;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=23;spacingLeft=23;spacingRight=23;fillColor=#EAF3FC;strokeColor=none;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1" id="judge" value="&lt;div style=&quot;font-size:27px;color:#162A43;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;离线评分：先记录执行是否成功，再比对结果列与数值&lt;/div&gt;&lt;div style=&quot;font-size:21px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;对 GT17 而言，200.58 被判错，202.02 通过。线上没有参考答案时，回执最多提供筛选与汇总依据，&lt;/div&gt;&lt;div style=&quot;font-size:21px;color:#243B53;font-weight:400;line-height:1.30;margin-bottom:5px&quot;&gt;不能代替业务方确认：到底是筛付款行，还是筛订单。&lt;/div&gt;">
+          <mxGeometry x="55" y="636" width="1690" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="bj" parent="1" source="bad" target="judge" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#6789AB;fontColor=#6789AB;labelBackgroundColor=#FFF7EC;dashed=0;exitX=0.5;exitY=1.0;entryX=0.23076923076923078;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gj" parent="1" source="good" target="judge" edge="1" style="edgeStyle=none;html=1;rounded=0;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#6789AB;fontColor=#6789AB;labelBackgroundColor=#FFF7EC;dashed=0;exitX=0.5;exitY=1.0;entryX=0.7692307692307693;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <UserObject id="case" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;GT17 案例和两段 SQL  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/README.md#两个直观案例为什么需要确定性评测与审核回执">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="55" y="861" width="500" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="diff" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;冻结回归与逐题证据  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/reports/benchmark_v1_to_v2_regression.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="625" y="861" width="500" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="score" label="&lt;div style=&quot;font-size:16px;color:#174F8F;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;评分器入口  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/evaluation/benchmark_scoring.py">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="1195" y="861" width="550" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="harbor" label="&lt;div style=&quot;font-size:16px;color:#075B55;font-weight:700;line-height:1.30;margin-bottom:5px&quot;&gt;延伸：支付资格 Harbor 格式任务结合了 GT17 与日末边界错误；记录的是本地 Docker 回归，不是原生 Harbor CLI 实测。  ↗&lt;/div&gt;" link="https://github.com/JiangHui0203/veriagent/blob/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7/harbor_tasks/payment-qualification/README.md">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=0;spacingTop=12;spacingLeft=12;spacingRight=12;fillColor=#FFFFFF;strokeColor=#CFDAE5;fontFamily=Noto Sans CJK SC;" vertex="1" parent="1">
+            <mxGeometry x="55" y="941" width="1690" height="49" as="geometry" />
+          </mxCell>
+        </UserObject>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

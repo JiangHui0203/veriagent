@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1120" width="1800" height="1120" role="img" aria-labelledby="title">
+<title id="title">VeriAgent 工程地图：六个模块与 GT17 案例</title>
+<rect width="1800" height="1120" fill="#F7FAFD"/>
+<defs><marker id="arrow-sky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 9 5 L 0 9 z" fill="#174F8F"/></marker><marker id="arrow-sand" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 9 5 L 0 9 z" fill="#8B5016"/></marker><marker id="arrow-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 9 5 L 0 9 z" fill="#6789AB"/></marker></defs>
+<g id="header"><rect x="0" y="0" width="1800" height="160" rx="0" fill="#162A43" stroke="none"/>
+<text x="40" y="56" fill="#FFFFFF" font-size="16" font-weight="700" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">VERIAGENT  /  00 /  ENGINEERING MAP</text>
+<text x="40" y="107" fill="#FFFFFF" font-size="43" font-weight="700" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">VeriAgent 工程地图</text>
+<text x="40" y="137" fill="#FFFFFF" font-size="22" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">从自然语言问数，到可以核查的计算证据</text>
+</g>
+<g id="onlinebg"><rect x="42" y="190" width="1716" height="298" rx="14" fill="#F1F7FD" stroke="none"/>
+<text x="65" y="237" fill="#174F8F" font-size="24" font-weight="700" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">01–04  用户运行链路</text>
+<text x="65" y="262" fill="#486581" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">用户运行路径：问数时按数据与规则执行。离线金标不参与。</text>
+</g>
+<g id="offlinebg"><rect x="42" y="711" width="1716" height="261" rx="14" fill="#FFF7EC" stroke="none"/>
+<text x="65" y="758" fill="#8B5016" font-size="24" font-weight="700" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">05–06  离线评测与开发迭代</text>
+<text x="65" y="783" fill="#486581" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">开发路径：固定问题和答案，找出哪里错，再用同一标准检查改动。</text>
+</g>
+<g id="on0"><rect x="66" y="315" width="374" height="136" rx="14" fill="#FFFFFF" stroke="#CFDAE5"/>
+<text x="84" y="359" fill="#174F8F" font-size="26" font-weight="700" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">01 工作台</text>
+<text x="84" y="384" fill="#243B53" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">导入数据 · 发起分析</text>
+<text x="84" y="409" fill="#486581" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">结果、图表、历史和回执</text>
+</g>
+<g id="on1"><rect x="497" y="315" width="374" height="136" rx="14" fill="#FFFFFF" stroke="#CFDAE5"/>
+<text x="515" y="359" fill="#174F8F" font-size="26" font-weight="700" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">02 数据与知识</text>
+<text x="515" y="384" fill="#243B53" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">工作区 · DuckDB · 数据画像</text>
+<text x="515" y="409" fill="#486581" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">Olist 指标契约与混合检索</text>
+</g>
+<g id="on2"><rect x="928" y="315" width="374" height="136" rx="14" fill="#FFFFFF" stroke="#CFDAE5"/>
+<text x="946" y="359" fill="#174F8F" font-size="26" font-weight="700" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">03 Agent 执行</text>
+<text x="946" y="384" fill="#243B53" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">固定流程 / MCP / Studio</text>
+<text x="946" y="409" fill="#486581" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">生成只读 SQL、执行或拒答</text>
+</g>
+<g id="on3"><rect x="1359" y="315" width="374" height="136" rx="14" fill="#FFFFFF" stroke="#CFDAE5"/>
+<text x="1377" y="359" fill="#174F8F" font-size="26" font-weight="700" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">04 校验与交付</text>
+<text x="1377" y="384" fill="#243B53" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">审核回执 · 候选结果比较</text>
+<text x="1377" y="409" fill="#486581" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">交付、拒答或按规则分流</text>
+</g>
+<polyline points="440,382 497,382" fill="none" stroke="#174F8F" stroke-width="2.5" marker-end="url(#arrow-sky)"/>
+<polyline points="871,382 928,382" fill="none" stroke="#174F8F" stroke-width="2.5" marker-end="url(#arrow-sky)" stroke-dasharray="7 6"/>
+<polyline points="1302,382 1359,382" fill="none" stroke="#174F8F" stroke-width="2.5" marker-end="url(#arrow-sky)"/>
+<g id="gt"><rect x="66" y="529" width="1668" height="142" rx="14" fill="#E7F6F2" stroke="none"/>
+<text x="86" y="577" fill="#075B55" font-size="28" font-weight="700" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">07 贯穿案例：GT17  ·  SQL 都执行成功，业务答案为什么不一样？</text>
+<text x="86" y="608" fill="#243B53" font-size="23" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">200.58：只算符合条件的付款行。     202.02：先筛订单，再算这些订单的全部付款。</text>
+<text x="86" y="633" fill="#486581" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">打开案例页：从题面追到 SQL，再追到评分证据。</text>
+</g>
+<g id="ev"><rect x="67" y="824" width="749" height="115" rx="14" fill="#FFFFFF" stroke="#CFDAE5"/>
+<text x="86" y="869" fill="#8B5016" font-size="26" font-weight="700" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">05 离线评测</text>
+<text x="86" y="895" fill="#243B53" font-size="18" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">冻结 88 题 → 批量运行 → 核对列、数值、拒答 → 逐题定位错误</text>
+</g>
+<g id="pt"><rect x="983" y="824" width="749" height="115" rx="14" fill="#FFFFFF" stroke="#CFDAE5"/>
+<text x="1002" y="869" fill="#8B5016" font-size="26" font-weight="700" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">06 训练数据与后训练</text>
+<text x="1002" y="895" fill="#243B53" font-size="18" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">独立训练题 → 教师/学生轨迹 → SFT/DPO → 冻结集复测</text>
+</g>
+<polyline points="816,860 983,860" fill="none" stroke="#8B5016" stroke-width="2.5" marker-end="url(#arrow-sand)" stroke-dasharray="7 6"/>
+<text x="899.5" y="853" font-size="15" text-anchor="middle" fill="#8B5016" font-family="PingFang SC, Noto Sans CJK SC, sans-serif">错误诊断</text>
+<polyline points="983,914 816,914" fill="none" stroke="#8B5016" stroke-width="2.5" marker-end="url(#arrow-sand)" stroke-dasharray="7 6"/>
+<text x="899.5" y="907" font-size="15" text-anchor="middle" fill="#8B5016" font-family="PingFang SC, Noto Sans CJK SC, sans-serif">同题复测</text>
+<g id="legend"><rect x="55" y="1001" width="1690" height="85" rx="14" fill="#F7FAFD" stroke="none"/>
+<text x="68" y="1031" fill="#486581" font-size="17" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">读图方式  /  实线：主流程    虚线：查询上下文或反馈    原图卡片：打开模块页    ↗：查看代码或报告</text>
+<text x="68" y="1055" fill="#64788B" font-size="16" font-weight="400" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">源码快照 20b9c6b   ·   定位：开源研究型工作台 + 可复验的研究链路；不宣称生产部署。</text>
+</g>
+</svg>
