@@ -111,3 +111,7 @@ Judge 先写判定理由，再输出 JSON。Pointwise 对分析思路、SQL 和�
 | 评测区页脚 | **离线单测全绿** | 通过 `python -B -m pytest -c pytest.ini -q -p no:cacheprovider tests` 离线校验。[离线测试工作流](../.github/workflows/tests.yml) |
 
 以 **`UA16`** 为例走一遍全流程：这道题询问 2023 年第一季度的已签收订单支付金额。基线执行了求和查询，得到 NULL，评分为漏拒答。v2 先查出库内购买日期覆盖 2016-09-04 至 2018-10-17，直接返回 `STOP_WITH_DATA_GAP`。同一题在回归报告中由漏拒答变为正确拒答，列入 Fixed。[冻结题目](../evaluation/extended_tasks.py) · [逐题 Diff 实现](../evaluation/regression_report.py)
+
+## 3. 异构数据工作台与多轮会话扩展
+
+在原有 Olist 基准四层架构之上，VeriAgent 新增了 **Workspace 异构数据层**（`data_agent/workspace/`）、**Conversation 多轮会话层**（`data_agent/conversation/`）以及 **VeriAgent Studio 工作台**（`api/` + `frontend/`），在不修改冻结 88 题基准的前提下支持任意 CSV/Excel/Parquet/DuckDB 接入与多轮可验证连续分析。详见 [多轮对话与连续数据分析设计文档](multi_turn_conversation.md)。

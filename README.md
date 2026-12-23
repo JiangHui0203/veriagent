@@ -198,6 +198,9 @@ veriagent/
 
 ### 延伸阅读
 
+- [VeriAgent Studio 异构数据工作台与多轮对话架构（docs/multi_turn_conversation.md）](docs/multi_turn_conversation.md)
+- [产品定位、用户试用反馈与演进备忘（docs/studio_product_notes.md）](docs/studio_product_notes.md)
+
 - **项目故事与架构**：[人话版项目故事](docs/story.md) · [四层系统架构说明](docs/architecture.md) · [本地 API 与环境配置](docs/local_api_quickstart.md)
 - **核心实验报告**：[公开实验报告汇总目录](reports/README.md) · [二期 Post-Training 完整复盘](docs/post_training_report.md) · [Harness v3 可验证交付手册](docs/harness_v3.md)
 - **专项评测与消融**：[MCP 原生工具对比](docs/tool_calling_smoke.md) · [本地混合 RAG 归因](docs/metric_rag_evaluation.md) · [外部经验记忆专项](docs/archive/challenge_evaluation.md) · [Schema Recovery 评测](docs/archive/schema_recovery_v0_evaluation.md) · [Semantic Verifier v2 评测](docs/archive/semantic_verifier_v2_evaluation.md) · [支付资格契约评测](docs/archive/payment_qualification_contract_evaluation.md)
