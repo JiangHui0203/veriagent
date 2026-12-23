@@ -194,6 +194,68 @@ export interface HistoryItem {
   result: AnalysisResponse;
 }
 
+export interface ConversationSummary {
+  conversation_id: string;
+  workspace_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  turn_count: number;
+  last_question: string;
+  last_decision: string | null;
+  active_topic: string;
+}
+
+export interface TurnRecord {
+  turn_id: string;
+  parent_turn_id: string | null;
+  conversation_id: string;
+  workspace_id: string;
+  created_at: string;
+  raw_question: string;
+  standalone_question: string;
+  referenced_turn_ids: string[];
+  intent_route: {
+    intent: string;
+    requires_execution: boolean;
+    standalone_question: string;
+    ambiguities?: string[];
+    clarification_question?: string;
+  };
+  context_before: Record<string, unknown>;
+  context_after: Record<string, unknown>;
+  context_diff: {
+    inherited?: string[];
+    added?: string[];
+    updated?: string[];
+    removed?: string[];
+  };
+  execution_path: string;
+  run_id: string | null;
+  decision: string | null;
+  answer: VerifiedAnswer | null;
+  result: { columns: string[]; rows: Array<Array<unknown>>; returned_rows: number; truncated: boolean } | null;
+  receipt: AuditReceipt | null;
+  receipt_markdown: string;
+  clarification_question: string | null;
+  ambiguities: string[];
+  stale_warning: string | null;
+  trace: Record<string, unknown>;
+}
+
+export interface ConversationState {
+  conversation_id: string;
+  workspace_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  active_context: Record<string, unknown>;
+  turns: TurnRecord[];
+  summary: string;
+  data_fingerprint: string;
+  metric_fingerprint: string;
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
@@ -300,6 +362,85 @@ export const api = {
     }
     if (streamError) throw new Error(streamError);
     if (!finalResult) throw new Error("Stream ended without final result");
+    return finalResult;
+  },
+
+  listConversations: (workspaceId: string) =>
+    fetchJson<{ workspace_id: string; conversations: ConversationSummary[] }>(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/conversations`
+    ),
+
+  createConversation: (workspaceId: string, title = "新对话") =>
+    fetchJson<{ conversation: ConversationState }>(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/conversations`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      }
+    ),
+
+  getConversation: (workspaceId: string, conversationId: string) =>
+    fetchJson<{ conversation: ConversationState }>(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/conversations/${encodeURIComponent(conversationId)}`
+    ),
+
+  deleteConversation: (workspaceId: string, conversationId: string) =>
+    fetchJson<{ deleted: string }>(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/conversations/${encodeURIComponent(conversationId)}`,
+      { method: "DELETE" }
+    ),
+
+  async streamConversationTurn(
+    workspaceId: string,
+    conversationId: string,
+    payload: {
+      question: string;
+      n_samples: number;
+      referenced_turn_id?: string | null;
+      client_turn_id?: string;
+    },
+    onProgress: (ev: Record<string, unknown>) => void
+  ): Promise<{ turn: TurnRecord; conversation: ConversationState }> {
+    const res = await fetch(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/conversations/${encodeURIComponent(conversationId)}/turns/stream`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }
+    );
+    if (!res.ok || !res.body) {
+      throw new Error(`Conversation turn failed (${res.status})`);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalResult: { turn: TurnRecord; conversation: ConversationState } | null = null;
+    let streamError: string | null = null;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() ?? "";
+      for (const block of blocks) {
+        let evName = "message";
+        let dataLine = "";
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event:")) evName = line.slice(6).trim();
+          else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+        }
+        if (!dataLine) continue;
+        const parsed = JSON.parse(dataLine);
+        if (evName === "progress") onProgress(parsed);
+        else if (evName === "result") finalResult = parsed;
+        else if (evName === "error") streamError = parsed.message || "Unknown conversation error";
+      }
+    }
+    if (streamError) throw new Error(streamError);
+    if (!finalResult) throw new Error("Stream ended without turn result");
     return finalResult;
   },
 };

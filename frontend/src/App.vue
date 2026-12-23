@@ -3,16 +3,20 @@ import { computed, onMounted, ref, watch } from "vue";
 import {
   api,
   type AnalysisResponse,
+  type ConversationState,
+  type ConversationSummary,
   type HistoryItem,
   type MetricContract,
   type TablePreview,
   type TableProfile,
+  type TurnRecord,
   type WorkspaceProfile,
   type WorkspaceSummary,
 } from "./api";
 import AuditReceiptPanel from "./components/AuditReceiptPanel.vue";
 import DataTable from "./components/DataTable.vue";
 import ResultChart from "./components/ResultChart.vue";
+import TurnCard from "./components/TurnCard.vue";
 import UploadDialog from "./components/UploadDialog.vue";
 
 const health = ref<{ llm_configured: boolean; model: string | null }>({ llm_configured: false, model: null });
@@ -22,8 +26,12 @@ const profile = ref<WorkspaceProfile | null>(null);
 const metrics = ref<MetricContract[]>([]);
 const metricsReadonly = ref(false);
 const history = ref<HistoryItem[]>([]);
+const conversations = ref<ConversationSummary[]>([]);
+const activeConversation = ref<ConversationState | null>(null);
+const selectedTurnId = ref<string>("");
+const referencedTurnId = ref<string | null>(null);
 
-const sidebarTab = ref<"schema" | "metrics" | "history">("schema");
+const sidebarTab = ref<"chats" | "schema" | "metrics" | "history">("chats");
 const uploadDialog = ref<InstanceType<typeof UploadDialog> | null>(null);
 
 // Unified center-pane view: Analysis | Table Inspector | Metric Detail
@@ -182,14 +190,98 @@ async function loadWorkspaces(selectId?: string) {
 async function loadWorkspaceDetails(id: string) {
   if (!id) return;
   try {
-    const [p, m, h] = await Promise.all([api.getProfile(id), api.listMetrics(id), api.getHistory(id)]);
+    const [p, m, h, c] = await Promise.all([
+      api.getProfile(id),
+      api.listMetrics(id),
+      api.getHistory(id),
+      api.listConversations(id),
+    ]);
     profile.value = p.profile;
     metrics.value = m.metrics;
     metricsReadonly.value = m.readonly;
     history.value = h.history;
+    conversations.value = c.conversations;
+    if (c.conversations.length) {
+      const full = await api.getConversation(id, c.conversations[0].conversation_id);
+      activeConversation.value = full.conversation;
+      const last = full.conversation.turns[full.conversation.turns.length - 1];
+      if (last) bindTurnToAudit(last);
+    } else {
+      activeConversation.value = null;
+      selectedTurnId.value = "";
+    }
   } catch (err) {
     errorBanner.value = err instanceof Error ? err.message : String(err);
   }
+}
+
+function turnToAnalysisResponse(turn: TurnRecord): AnalysisResponse | null {
+  if (!turn.receipt) return null;
+  const conf = turn.receipt.confidence;
+  const decision = (turn.decision as AnalysisResponse["delivery"]["decision"]) || "NEEDS_HUMAN_REVIEW";
+  return {
+    workspace_id: turn.workspace_id,
+    question: turn.standalone_question || turn.raw_question,
+    route: {
+      decision,
+      votes: conf.votes ?? 0,
+      total: conf.total ?? 0,
+      threshold: 1,
+      winner: null,
+      top2: [],
+    },
+    delivery: { source: turn.execution_path, decision },
+    answer: turn.answer,
+    receipt: turn.receipt,
+    receipt_markdown: turn.receipt_markdown || "",
+    candidates: [],
+    elapsed_ms: typeof turn.trace?.elapsed_ms === "number" ? turn.trace.elapsed_ms : undefined,
+    created_at: turn.created_at,
+  };
+}
+
+function bindTurnToAudit(turn: TurnRecord) {
+  selectedTurnId.value = turn.turn_id;
+  const adapted = turnToAnalysisResponse(turn);
+  if (adapted) currentAnalysis.value = adapted;
+}
+
+async function startNewConversation() {
+  if (!activeWorkspaceId.value) return;
+  const res = await api.createConversation(activeWorkspaceId.value, "新对话");
+  activeConversation.value = res.conversation;
+  selectedTurnId.value = "";
+  referencedTurnId.value = null;
+  currentAnalysis.value = null;
+  centerView.value = "analysis";
+  const c = await api.listConversations(activeWorkspaceId.value);
+  conversations.value = c.conversations;
+}
+
+async function openConversation(conversationId: string) {
+  if (!activeWorkspaceId.value) return;
+  const res = await api.getConversation(activeWorkspaceId.value, conversationId);
+  activeConversation.value = res.conversation;
+  referencedTurnId.value = null;
+  centerView.value = "analysis";
+  const last = res.conversation.turns[res.conversation.turns.length - 1];
+  if (last) bindTurnToAudit(last);
+  else {
+    selectedTurnId.value = "";
+    currentAnalysis.value = null;
+  }
+}
+
+async function removeConversation(conversationId: string) {
+  if (!activeWorkspaceId.value) return;
+  await api.deleteConversation(activeWorkspaceId.value, conversationId);
+  if (activeConversation.value?.conversation_id === conversationId) {
+    activeConversation.value = null;
+    currentAnalysis.value = null;
+    selectedTurnId.value = "";
+  }
+  const c = await api.listConversations(activeWorkspaceId.value);
+  conversations.value = c.conversations;
 }
 
 watch(activeWorkspaceId, (id) => {
@@ -277,23 +369,63 @@ async function runAnalysis() {
   centerView.value = "analysis";
   running.value = true;
   errorBanner.value = "";
-  progressLog.value = ["Connecting to VeriAgent Harness..."];
+  progressLog.value = ["Connecting to VeriAgent Multi-Turn Harness..."];
   try {
-    const res = await api.analyzeStream(
+    // Use multi-turn conversation engine unless explicit Compare n=1 baseline mode is toggled.
+    if (compareBaseline.value && nSamples.value > 1) {
+      const res = await api.analyzeStream(
+        activeWorkspaceId.value,
+        { question: q, n_samples: nSamples.value, compare_baseline: true },
+        (ev) => {
+          if (ev.type === "sample_start") progressLog.value.push(`Running independent sample ${ev.sample}/${ev.total}...`);
+          else if (ev.type === "sample_done")
+            progressLog.value.push(`Sample #${ev.sample}: ${ev.status} (repairs: ${ev.repairs})`);
+          else if (ev.type === "baseline_start") progressLog.value.push("Running single-shot baseline (n=1) comparison...");
+          else if (ev.type === "completed")
+            progressLog.value.push(`Completed: ${ev.decision} (${ev.votes}/${ev.total} votes)`);
+        }
+      );
+      currentAnalysis.value = res;
+      const h = await api.getHistory(activeWorkspaceId.value);
+      history.value = h.history;
+      return;
+    }
+
+    if (!activeConversation.value) {
+      const created = await api.createConversation(activeWorkspaceId.value, q.slice(0, 32));
+      activeConversation.value = created.conversation;
+    }
+    const convId = activeConversation.value.conversation_id;
+    const out = await api.streamConversationTurn(
       activeWorkspaceId.value,
-      { question: q, n_samples: nSamples.value, compare_baseline: compareBaseline.value },
+      convId,
+      {
+        question: q,
+        n_samples: nSamples.value,
+        referenced_turn_id: referencedTurnId.value,
+        client_turn_id: `ui_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      },
       (ev) => {
-        if (ev.type === "sample_start") progressLog.value.push(`Running independent sample ${ev.sample}/${ev.total}...`);
+        if (ev.type === "context_loaded") progressLog.value.push(`Loaded conversation context (${ev.turn_count} prior turns)`);
+        else if (ev.type === "intent_routed")
+          progressLog.value.push(`Intent: ${ev.intent} · Path: ${ev.execution_path}`);
+        else if (ev.type === "question_rewritten")
+          progressLog.value.push(`Rewritten: ${ev.standalone_question}`);
+        else if (ev.type === "evidence_reuse")
+          progressLog.value.push(`Reusing verified evidence from ${ev.referenced_turn_id} (0 SQL calls)`);
+        else if (ev.type === "sample_start") progressLog.value.push(`Running independent sample ${ev.sample}/${ev.total}...`);
         else if (ev.type === "sample_done")
           progressLog.value.push(`Sample #${ev.sample}: ${ev.status} (repairs: ${ev.repairs})`);
-        else if (ev.type === "baseline_start") progressLog.value.push("Running single-shot baseline (n=1) comparison...");
-        else if (ev.type === "completed")
-          progressLog.value.push(`Completed: ${ev.decision} (${ev.votes}/${ev.total} votes)`);
+        else if (ev.type === "turn_completed")
+          progressLog.value.push(`Turn completed: ${ev.decision}`);
       }
     );
-    currentAnalysis.value = res;
-    const h = await api.getHistory(activeWorkspaceId.value);
-    history.value = h.history;
+    activeConversation.value = out.conversation;
+    bindTurnToAudit(out.turn);
+    question.value = "";
+    referencedTurnId.value = null;
+    const c = await api.listConversations(activeWorkspaceId.value);
+    conversations.value = c.conversations;
   } catch (err) {
     errorBanner.value = err instanceof Error ? err.message : String(err);
   } finally {
@@ -356,21 +488,55 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="side-tabs">
+      <div class="side-tabs side-tabs-4">
+        <button type="button" :class="{ active: sidebarTab === 'chats' }" @click="sidebarTab = 'chats'">
+          对话 ({{ conversations.length }})
+        </button>
         <button type="button" :class="{ active: sidebarTab === 'schema' }" @click="sidebarTab = 'schema'">
           Schema
         </button>
         <button type="button" :class="{ active: sidebarTab === 'metrics' }" @click="sidebarTab = 'metrics'">
-          Metrics ({{ metrics.length }})
+          指标
         </button>
         <button type="button" :class="{ active: sidebarTab === 'history' }" @click="sidebarTab = 'history'">
-          History ({{ history.length }})
+          历史
         </button>
       </div>
 
       <div class="side-body">
+        <!-- Conversations List -->
+        <div v-if="sidebarTab === 'chats'" class="conv-list">
+          <button type="button" class="btn btn-primary btn-xs new-conv-btn" @click="startNewConversation">
+            + 新建多轮对话
+          </button>
+          <p v-if="!conversations.length" class="muted-note">暂无会话，直接提问即可自动开启新对话。</p>
+          <div
+            v-for="conv in conversations"
+            :key="conv.conversation_id"
+            class="conv-item"
+            :class="{ selected: activeConversation?.conversation_id === conv.conversation_id }"
+            @click="openConversation(conv.conversation_id)"
+          >
+            <div class="conv-item-head">
+              <strong class="conv-title">{{ conv.title }}</strong>
+              <button
+                type="button"
+                class="icon-btn"
+                aria-label="删除会话"
+                @click.stop="removeConversation(conv.conversation_id)"
+              >
+                ✕
+              </button>
+            </div>
+            <div class="conv-meta">
+              {{ conv.turn_count }} 轮
+              <span v-if="conv.last_decision" class="pill">{{ conv.last_decision }}</span>
+            </div>
+          </div>
+        </div>
+
         <!-- Schema Explorer (Collapsible + Click to open center Table Inspector) -->
-        <div v-if="sidebarTab === 'schema' && profile" class="schema-list">
+        <div v-else-if="sidebarTab === 'schema' && profile" class="schema-list">
           <div
             v-for="tbl in profile.tables"
             :key="tbl.table"
@@ -690,12 +856,45 @@ onMounted(async () => {
 
         <!-- VIEW 3: Natural Language Analysis (Default) -->
         <template v-else>
+          <!-- Active Conversation Bar -->
+          <div v-if="activeConversation && activeConversation.turns.length" class="conv-banner">
+            <div class="conv-banner-left">
+              <span class="section-label">当前会话</span>
+              <strong>{{ activeConversation.title }}</strong>
+              <span class="pill">{{ activeConversation.turns.length }} 轮</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs" @click="startNewConversation">
+              + 开启新任务
+            </button>
+          </div>
+
+          <!-- Multi-Turn Conversation Feed -->
+          <div v-if="activeConversation && activeConversation.turns.length && !compareBaseline" class="turn-feed">
+            <TurnCard
+              v-for="(turn, idx) in activeConversation.turns"
+              :key="turn.turn_id"
+              :turn="turn"
+              :index="idx"
+              :selected-for-audit="selectedTurnId === turn.turn_id"
+              @inspect-audit="bindTurnToAudit"
+              @follow-up-from="(t) => (referencedTurnId = t.turn_id)"
+            />
+          </div>
+
           <!-- Prompt Bar -->
           <form class="prompt-box" @submit.prevent="runAnalysis">
+            <div v-if="referencedTurnId" class="ref-banner">
+              <span>正基于历史轮次 <code>{{ referencedTurnId }}</code> 继续追问</span>
+              <button type="button" class="icon-btn" @click="referencedTurnId = null">✕</button>
+            </div>
             <textarea
               v-model="question"
               rows="2"
-              placeholder="用自然语言提出数据分析问题（Ctrl/Cmd + Enter 提交）..."
+              :placeholder="
+                activeConversation?.turns.length
+                  ? '继续追问（如：哪个最高？/ 排除SP州重算 / 按月份拆开 / 为什么升高 / 这个数字怎么算的）...'
+                  : '用自然语言提出数据分析问题（Ctrl/Cmd + Enter 提交）...'
+              "
               @keydown.meta.enter="runAnalysis"
               @keydown.ctrl.enter="runAnalysis"
             />
@@ -712,13 +911,13 @@ onMounted(async () => {
                 </button>
               </div>
               <button type="submit" class="btn btn-primary" :disabled="running || !question.trim() || !activeWorkspaceId">
-                {{ running ? "Verifying..." : "Analyze & Audit" }}
+                {{ running ? "Verifying..." : activeConversation?.turns.length ? "继续追问" : "Analyze & Audit" }}
               </button>
             </div>
           </form>
 
           <!-- Beginner Quick Guide (shown before first analysis) -->
-          <section v-if="!currentAnalysis && !running" class="guide-card">
+          <section v-if="!currentAnalysis && !activeConversation?.turns.length && !running" class="guide-card">
             <div class="guide-title">👋 第一次使用？3 步快速上手 VeriAgent Studio</div>
             <div class="guide-grid">
               <div class="guide-step">
@@ -761,8 +960,8 @@ onMounted(async () => {
             </ul>
           </section>
 
-          <!-- Analysis Result -->
-          <template v-if="currentAnalysis">
+          <!-- Legacy Single-Turn / Baseline Comparison Result -->
+          <template v-if="currentAnalysis && (!activeConversation?.turns.length || compareBaseline)">
             <section class="verdict-card">
               <div class="verdict-top">
                 <span
@@ -998,9 +1197,81 @@ onMounted(async () => {
 }
 .side-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-bottom: 1px solid var(--border);
-  padding: 0 6px;
+  padding: 0 4px;
+}
+.conv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.new-conv-btn {
+  width: 100%;
+}
+.conv-item {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--surface-alt);
+  cursor: pointer;
+}
+.conv-item.selected {
+  border-color: var(--accent);
+  background: #eff6ff;
+}
+.conv-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.conv-title {
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conv-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.conv-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+.conv-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.turn-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ref-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f3e8ff;
+  color: #6b21a8;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  margin-bottom: 8px;
 }
 .side-tabs button {
   background: none;
