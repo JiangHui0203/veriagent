@@ -27,6 +27,7 @@ packages = [
   "veriagent",
   "veriagent.api",
   "veriagent.data_agent",
+  "veriagent.data_agent.conversation",
   "veriagent.data_agent.harness",
   "veriagent.data_agent.llm",
   "veriagent.data_agent.memory",

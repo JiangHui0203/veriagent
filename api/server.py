@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from ..data_agent.conversation import ConversationEngine, ConversationStore
 from ..data_agent.db import ALLOWED_TABLES, PROJECT_DIR, read_only_connection, validate_table_name
 from ..data_agent.harness.generic_runtime import analyze_question
 from ..data_agent.llm.client import LLMClient, LLMConfig
@@ -48,6 +49,19 @@ class AnalyzeRequest(BaseModel):
     threshold: int | None = Field(default=None, ge=1, le=7)
     temperature: float = Field(default=0.3, ge=0.0, le=1.5)
     compare_baseline: bool = False
+
+
+class ConversationCreateRequest(BaseModel):
+    title: str = "New Analysis"
+
+
+class ConversationTurnRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+    n_samples: int = Field(default=3, ge=1, le=7)
+    threshold: int | None = Field(default=None, ge=1, le=7)
+    temperature: float = Field(default=0.3, ge=0.0, le=1.5)
+    referenced_turn_id: str | None = None
+    client_turn_id: str | None = None
 
 
 def _default_client_factory(temperature: float) -> LLMClient:
@@ -96,6 +110,8 @@ def create_app(
     frontend_dist_dir: Path | None = None,
 ) -> FastAPI:
     manager = WorkspaceManager(root_dir=workspaces_dir, olist_database_path=olist_database_path)
+    conv_store = ConversationStore(manager)
+    conv_engine = ConversationEngine(manager, conv_store)
     client_factory = llm_client_factory or _default_client_factory
 
     app = FastAPI(
@@ -344,6 +360,102 @@ def create_app(
                     on_event=lambda ev: event_queue.put(("progress", ev)),
                 )
                 event_queue.put(("result", output))
+            except Exception as exc:
+                event_queue.put(("error", {"message": str(exc)}))
+            finally:
+                event_queue.put(None)
+
+        thread = threading.Thread(target=worker, daemon=True)
+        thread.start()
+
+        async def generator():
+            loop = asyncio.get_running_loop()
+            while True:
+                item = await loop.run_in_executor(None, event_queue.get)
+                if item is None:
+                    break
+                ev_name, payload = item
+                yield _format_sse(ev_name, payload)
+
+        return StreamingResponse(
+            generator(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    # ------------------------------------------------------------------
+    # Multi-turn Conversation endpoints (workspace-isolated, persistent)
+    # ------------------------------------------------------------------
+
+    @app.post("/api/workspaces/{workspace_id}/conversations")
+    def create_conversation(workspace_id: str, req: ConversationCreateRequest | None = None) -> dict[str, Any]:
+        ws = _get_workspace(workspace_id)
+        title = (req.title if req else "New Analysis").strip() or "New Analysis"
+        state = conv_store.create(ws, title=title)
+        return json_safe({"conversation": state.to_dict()})
+
+    @app.get("/api/workspaces/{workspace_id}/conversations")
+    def list_conversations(workspace_id: str) -> dict[str, Any]:
+        ws = _get_workspace(workspace_id)
+        return json_safe({"workspace_id": ws.workspace_id, "conversations": conv_store.list(ws)})
+
+    @app.get("/api/workspaces/{workspace_id}/conversations/{conversation_id}")
+    def get_conversation(workspace_id: str, conversation_id: str) -> dict[str, Any]:
+        ws = _get_workspace(workspace_id)
+        try:
+            state = conv_store.get(ws, conversation_id)
+        except (KeyError, ValueError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return json_safe({"conversation": state.to_dict()})
+
+    @app.delete("/api/workspaces/{workspace_id}/conversations/{conversation_id}")
+    def delete_conversation(workspace_id: str, conversation_id: str) -> dict[str, Any]:
+        ws = _get_workspace(workspace_id)
+        try:
+            conv_store.delete(ws, conversation_id)
+        except (KeyError, ValueError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return {"deleted": conversation_id}
+
+    @app.post("/api/workspaces/{workspace_id}/conversations/{conversation_id}/turns/stream")
+    async def stream_conversation_turn(
+        workspace_id: str,
+        conversation_id: str,
+        req: ConversationTurnRequest,
+    ) -> StreamingResponse:
+        ws = _get_workspace(workspace_id)
+        # Validate conversation exists in this workspace before starting SSE stream.
+        try:
+            conv_store.get(ws, conversation_id)
+        except (KeyError, ValueError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+        event_queue: queue.Queue[tuple[str, dict[str, Any]] | None] = queue.Queue()
+
+        def worker() -> None:
+            try:
+                turn = conv_engine.submit_turn(
+                    ws,
+                    conversation_id,
+                    req.question,
+                    client_factory,
+                    n_samples=req.n_samples,
+                    threshold=req.threshold,
+                    temperature=req.temperature,
+                    referenced_turn_id=req.referenced_turn_id,
+                    client_turn_id=req.client_turn_id,
+                    on_event=lambda ev: event_queue.put(("progress", ev)),
+                )
+                updated_state = conv_store.get(ws, conversation_id)
+                event_queue.put(
+                    (
+                        "result",
+                        {
+                            "turn": turn.to_dict(),
+                            "conversation": updated_state.to_dict(),
+                        },
+                    )
+                )
             except Exception as exc:
                 event_queue.put(("error", {"message": str(exc)}))
             finally:

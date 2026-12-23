@@ -356,3 +356,69 @@ def generic_final_answer_messages(
         {"role": "system", "content": SYSTEM_MESSAGE},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
     ]
+
+
+# ---------------------------------------------------------------------------
+# Multi-turn follow-up intent routing & context resolution prompt
+# ---------------------------------------------------------------------------
+
+
+def conversation_intent_messages(
+    question: str,
+    active_context: dict[str, Any],
+    recent_turns: list[dict[str, Any]],
+    table_catalog: list[dict[str, Any]],
+    *,
+    available_metrics: list[dict[str, Any]] | None = None,
+    explicit_reference_turn_id: str | None = None,
+    conversation_summary: str = "",
+) -> list[dict[str, str]]:
+    """Structured prompt for Follow-up Intent Router & Context Resolver."""
+    payload: dict[str, Any] = {
+        "current_user_question": question,
+        "explicit_reference_turn_id": explicit_reference_turn_id,
+        "active_analysis_context": active_context,
+        "recent_turns": recent_turns,
+        "conversation_summary": conversation_summary,
+        "available_tables": table_catalog,
+        "intent_definitions": {
+            "NEW_TASK": "Starts an unrelated new analysis task; reset irrelevant prior constraints.",
+            "REFINE": "Modifies filters, time range, metric, or exclusions on an existing analysis.",
+            "DRILL_DOWN": "Breaks down an existing result into finer granularity or sub-dimensions (e.g., quarter -> month).",
+            "COMPARE": "Adds comparison targets, periods, or YoY/MoM/group comparisons.",
+            "EXPLAIN": "Asks why a trend/peak happened or asks for factor breakdown/interpretation.",
+            "VERIFY": "Asks how a number was computed, what SQL/filters/tables/metrics were used, or inspects audit evidence.",
+            "CLARIFY": "User request is genuinely ambiguous (e.g., unclear pronoun 'this/that' with multiple candidates).",
+        },
+        "rules": [
+            "Inherit unchanged valid business constraints from the referenced turn or active_analysis_context ONLY when continuing that analysis.",
+            "For NEW_TASK, do NOT inherit old filters, time ranges, or exclusions.",
+            "Rewrite standalone_question as a self-contained, faithful question that preserves user intent without inventing unrequested conditions.",
+            "If the user says 'remove this' or uses an ambiguous pronoun with multiple candidate filters/metrics, return intent='CLARIFY' with ambiguities and a concise clarification_question.",
+            "Set requires_execution=false ONLY for VERIFY or direct deterministic reading of a complete, already-verified result (e.g., 'which quarter is highest?'); for REFINE, DRILL_DOWN, COMPARE, NEW_TASK, or EXPLAIN requiring factor queries, set requires_execution=true.",
+        ],
+        "output_schema": {
+            "intent": "NEW_TASK | REFINE | DRILL_DOWN | COMPARE | EXPLAIN | VERIFY | CLARIFY",
+            "referenced_turn_ids": ["turn_id"],
+            "standalone_question": "self-contained rewritten question",
+            "inherited_constraints": ["unchanged constraints kept from context"],
+            "added_constraints": ["newly added constraints"],
+            "updated_constraints": ["old -> new constraint updates"],
+            "removed_constraints": ["explicitly removed constraints"],
+            "requires_execution": True,
+            "ambiguities": ["optional ambiguity descriptions"],
+            "clarification_question": "empty unless intent=CLARIFY",
+            "time_range": "optional updated time range string or null",
+            "granularity": "optional updated granularity (e.g. month, quarter, year) or null",
+            "group_by": ["optional updated group_by dimensions"],
+            "comparison": "optional comparison target or null",
+            "metric_ids": ["optional metric_ids"],
+            "topic": "short analysis topic",
+        },
+    }
+    if available_metrics:
+        payload["available_metrics"] = available_metrics
+    return [
+        {"role": "system", "content": SYSTEM_MESSAGE},
+        {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+    ]
