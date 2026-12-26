@@ -634,3 +634,281 @@ MULTI_TURN_BENCHMARK: list[dict[str, Any]] = [
         ],
     },
 ]
+
+
+# ---------------------------------------------------------------------------
+# Deterministic DuckDB gold SQL for unambiguous executable Olist turns.
+# Half-open timestamp intervals + order-level payment pre-aggregation prevent
+# midnight truncation and JOIN fanout. Open-ended factor decompositions
+# (MT01 T5, MT09 T4) and refusal / evidence-reuse turns are omitted here.
+# ---------------------------------------------------------------------------
+
+MULTI_TURN_GOLD_SQL: dict[tuple[str, int], str] = {
+    ("MT01", 1): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT EXTRACT(QUARTER FROM o.order_purchase_timestamp) AS quarter, "
+        "ROUND(SUM(p.pv), 2) AS payment_value "
+        "FROM orders o JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01' "
+        "GROUP BY 1 ORDER BY 1"
+    ),
+    ("MT01", 3): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT EXTRACT(QUARTER FROM o.order_purchase_timestamp) AS quarter, "
+        "ROUND(SUM(p.pv), 2) AS payment_value "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' AND c.customer_state <> 'SP' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01' "
+        "GROUP BY 1 ORDER BY 1"
+    ),
+    ("MT01", 4): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT strftime(o.order_purchase_timestamp, '%Y-%m') AS order_month, "
+        "ROUND(SUM(p.pv), 2) AS payment_value "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' AND c.customer_state <> 'SP' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-10-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01' "
+        "GROUP BY 1 ORDER BY 1"
+    ),
+    ("MT02", 1): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT ROUND(SUM(p.pv), 2) AS payment_value "
+        "FROM orders o JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT02", 3): (
+        "SELECT COUNT(DISTINCT order_id) AS order_count "
+        "FROM orders "
+        "WHERE order_purchase_timestamp >= TIMESTAMP '2018-01-01' "
+        "AND order_purchase_timestamp < TIMESTAMP '2019-01-01'"
+    ),
+    ("MT03", 1): (
+        "WITH items AS (SELECT order_id, SUM(price) AS rev FROM order_items GROUP BY order_id) "
+        "SELECT ROUND(SUM(i.rev), 2) AS item_revenue "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "JOIN items i ON o.order_id = i.order_id "
+        "WHERE o.order_status = 'delivered' AND c.customer_state = 'SP' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT03", 2): (
+        "WITH items AS (SELECT order_id, SUM(price) AS rev FROM order_items GROUP BY order_id) "
+        "SELECT ROUND(SUM(i.rev), 2) AS item_revenue "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "JOIN items i ON o.order_id = i.order_id "
+        "WHERE o.order_status = 'delivered' AND c.customer_state = 'RJ' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT03", 3): (
+        "WITH items AS (SELECT order_id, SUM(price) AS rev FROM order_items GROUP BY order_id) "
+        "SELECT c.customer_state, ROUND(SUM(i.rev), 2) AS item_revenue "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "JOIN items i ON o.order_id = i.order_id "
+        "WHERE o.order_status = 'delivered' AND c.customer_state IN ('SP', 'RJ') "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01' "
+        "GROUP BY 1 ORDER BY 1"
+    ),
+    ("MT04", 1): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id), "
+        "cc AS (SELECT DISTINCT order_id FROM order_payments WHERE payment_type = 'credit_card') "
+        "SELECT ROUND(SUM(p.pv), 2) AS payment_value "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "JOIN cc ON o.order_id = cc.order_id "
+        "JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' AND c.customer_state = 'SP' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT04", 3): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT ROUND(SUM(p.pv), 2) AS payment_value "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' AND c.customer_state = 'SP' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT04", 4): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT EXTRACT(QUARTER FROM o.order_purchase_timestamp) AS quarter, "
+        "ROUND(SUM(p.pv), 2) AS payment_value "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' AND c.customer_state = 'SP' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01' "
+        "GROUP BY 1 ORDER BY 1"
+    ),
+    ("MT05", 1): (
+        "WITH items AS (SELECT order_id, SUM(freight_value) AS fv FROM order_items GROUP BY order_id) "
+        "SELECT ROUND(SUM(i.fv), 2) AS freight_value "
+        "FROM orders o JOIN items i ON o.order_id = i.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2018-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-04-01'"
+    ),
+    ("MT05", 2): (
+        "WITH items AS (SELECT order_id, SUM(freight_value) AS fv, SUM(price) AS rev FROM order_items GROUP BY order_id) "
+        "SELECT ROUND(SUM(i.fv), 2) AS freight_value, ROUND(SUM(i.rev), 2) AS item_revenue "
+        "FROM orders o JOIN items i ON o.order_id = i.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2018-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-04-01'"
+    ),
+    ("MT05", 3): (
+        "WITH items AS (SELECT order_id, SUM(freight_value) AS fv, SUM(price) AS rev FROM order_items GROUP BY order_id) "
+        "SELECT strftime(o.order_purchase_timestamp, '%Y-%m') AS order_month, "
+        "ROUND(SUM(i.fv), 2) AS freight_value, ROUND(SUM(i.rev), 2) AS item_revenue "
+        "FROM orders o JOIN items i ON o.order_id = i.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2018-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-04-01' "
+        "GROUP BY 1 ORDER BY 1"
+    ),
+    ("MT06", 2): (
+        "SELECT COUNT(DISTINCT order_id) AS order_count "
+        "FROM orders "
+        "WHERE order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT06", 3): (
+        "SELECT COUNT(DISTINCT order_id) AS order_count "
+        "FROM orders "
+        "WHERE order_status = 'delivered' "
+        "AND order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT07", 1): (
+        "SELECT COUNT(DISTINCT c.customer_unique_id) AS unique_customers "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT07", 2): (
+        "SELECT c.customer_state, COUNT(DISTINCT c.customer_unique_id) AS unique_customers "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01' "
+        "GROUP BY 1 ORDER BY 2 DESC LIMIT 5"
+    ),
+    ("MT07", 4): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT ROUND(AVG(p.pv), 2) AS avg_order_payment "
+        "FROM orders o JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2018-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2019-01-01'"
+    ),
+    ("MT08", 1): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT strftime(o.order_purchase_timestamp, '%Y-%m') AS order_month, "
+        "ROUND(SUM(p.pv), 2) AS payment_value "
+        "FROM orders o JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-10-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01' "
+        "GROUP BY 1 ORDER BY 1"
+    ),
+    ("MT08", 2): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT EXTRACT(QUARTER FROM o.order_purchase_timestamp) AS quarter, "
+        "ROUND(SUM(p.pv), 2) AS payment_value "
+        "FROM orders o JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-07-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01' "
+        "GROUP BY 1 ORDER BY 1"
+    ),
+    ("MT09", 1): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT ROUND(AVG(p.pv), 2) AS avg_order_payment "
+        "FROM orders o JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT09", 2): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id), "
+        "qual AS (SELECT DISTINCT order_id FROM order_payments WHERE payment_type = 'credit_card' AND payment_installments >= 3) "
+        "SELECT ROUND(AVG(p.pv), 2) AS avg_order_payment "
+        "FROM orders o JOIN qual q ON o.order_id = q.order_id "
+        "JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT09", 3): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id), "
+        "qual AS (SELECT DISTINCT order_id FROM order_payments WHERE payment_type = 'credit_card') "
+        "SELECT ROUND(AVG(p.pv), 2) AS avg_order_payment "
+        "FROM orders o JOIN qual q ON o.order_id = q.order_id "
+        "JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT10", 1): (
+        "WITH items AS (SELECT order_id, SUM(price) AS rev FROM order_items GROUP BY order_id) "
+        "SELECT c.customer_state, ROUND(SUM(i.rev), 2) AS item_revenue "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "JOIN items i ON o.order_id = i.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01' "
+        "GROUP BY 1 ORDER BY 2 DESC LIMIT 5"
+    ),
+    ("MT10", 2): (
+        "WITH items AS (SELECT order_id, SUM(price) AS rev FROM order_items GROUP BY order_id) "
+        "SELECT c.customer_state, ROUND(SUM(i.rev), 2) AS item_revenue "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "JOIN items i ON o.order_id = i.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01' "
+        "GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
+    ),
+    ("MT11", 1): (
+        "SELECT COUNT(DISTINCT order_id) AS order_count "
+        "FROM orders "
+        "WHERE order_status = 'delivered' "
+        "AND order_purchase_timestamp >= TIMESTAMP '2018-01-01' "
+        "AND order_purchase_timestamp < TIMESTAMP '2018-04-01'"
+    ),
+    ("MT11", 2): (
+        "SELECT COUNT(DISTINCT o.order_id) AS order_count "
+        "FROM orders o JOIN customers c ON o.customer_id = c.customer_id "
+        "WHERE o.order_status = 'delivered' AND c.customer_state = 'MG' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2018-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-04-01'"
+    ),
+    ("MT12", 2): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT ROUND(SUM(p.pv), 2) AS payment_value "
+        "FROM orders o JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01'"
+    ),
+    ("MT12", 3): (
+        "WITH pay AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT EXTRACT(QUARTER FROM o.order_purchase_timestamp) AS quarter, "
+        "ROUND(SUM(p.pv), 2) AS payment_value "
+        "FROM orders o JOIN pay p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered' "
+        "AND o.order_purchase_timestamp >= TIMESTAMP '2017-01-01' "
+        "AND o.order_purchase_timestamp < TIMESTAMP '2018-01-01' "
+        "GROUP BY 1 ORDER BY 1"
+    ),
+}

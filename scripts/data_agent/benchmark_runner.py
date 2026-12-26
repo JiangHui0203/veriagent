@@ -28,12 +28,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sys
 import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import yaml
 
@@ -51,6 +52,7 @@ from veriagent.data_agent.trace import load_trace as load_agent_trace
 from veriagent.evaluation.benchmark_report import (
     TraceWriter,
     build_markdown_report,
+    load_trace,
     write_summary_json,
 )
 from veriagent.evaluation.benchmark_scoring import (
@@ -60,6 +62,7 @@ from veriagent.evaluation.benchmark_scoring import (
     score_sample,
     score_rag,
 )
+from veriagent.evaluation.core.stats import percentile as _percentile
 from veriagent.evaluation.rag_reference import gold_metrics
 from veriagent.evaluation.extended_catalog import (
     load_extended_references,
@@ -71,8 +74,17 @@ from veriagent.evaluation.extended_catalog import (
 # Config loading
 # ---------------------------------------------------------------------------
 
+def load_benchmark_defaults(config_path: Path) -> dict[str, Any]:
+    """Load the optional `benchmark:` defaults section from benchmark_models.yaml."""
+    if not config_path or not Path(config_path).exists():
+        return {}
+    cfg = yaml.safe_load(Path(config_path).read_text(encoding="utf-8")) or {}
+    section = cfg.get("benchmark")
+    return dict(section) if isinstance(section, dict) else {}
+
+
 def load_model_configs(config_path: Path, model_filter: Optional[list[str]] = None) -> list[dict]:
-    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     models = cfg.get("benchmark_models", [])
     if model_filter:
         models = [m for m in models if m.get("name") in model_filter]
@@ -97,6 +109,18 @@ def model_config_to_llm_config(mc: dict) -> LLMConfig:
         max_tokens=int(mc.get("max_tokens", 2048)),
         timeout_seconds=float(mc.get("timeout_seconds", 90.0)),
         thinking=mc.get("thinking") or None,
+        network_retries=int(mc.get("network_retries", 0) or 0),
+        retry_backoff_seconds=float(mc.get("retry_backoff_seconds", 0.5)),
+        pricing_per_1m_prompt=(
+            float(mc["pricing_per_1m_prompt"])
+            if mc.get("pricing_per_1m_prompt") is not None
+            else None
+        ),
+        pricing_per_1m_completion=(
+            float(mc["pricing_per_1m_completion"])
+            if mc.get("pricing_per_1m_completion") is not None
+            else None
+        ),
     )
 
 
@@ -239,6 +263,7 @@ def run_single_task(
     run_id: str,
     trace_writer: TraceWriter,
     request_interval: float = 0.5,
+    require_completion: bool | None = None,
 ) -> dict:
     """Run one task and return a fully populated sample record."""
     task_id = task["task_id"]
@@ -272,6 +297,12 @@ def run_single_task(
     agent_error_type, agent_error = _extract_failure_detail(trace_events)
     semantic_violations = _extract_semantic_violations(trace_events)
     prompt_tokens, completion_tokens = _extract_tokens(run_summary, trace_events)
+    client_obj = getattr(runner, "llm_client", None) or getattr(runner, "client", None)
+    cost_usd = (
+        client_obj.estimate_cost_usd(prompt_tokens, completion_tokens)
+        if client_obj is not None and hasattr(client_obj, "estimate_cost_usd")
+        else None
+    )
 
     fa_obj = run_summary.get("final_answer")
     final_answer_text = (
@@ -281,6 +312,7 @@ def run_single_task(
     )
 
     # Score
+    enforce_completion = runner.enable_rag if require_completion is None else require_completion
     scored = score_sample(
         task_id=task_id,
         is_answerable=is_answerable,
@@ -292,7 +324,7 @@ def run_single_task(
         semantic_violations=semantic_violations,
         tool_calls=tool_calls,
         agent_status=result.status,
-        require_completion=runner.enable_rag,
+        require_completion=enforce_completion,
     )
 
     record = {
@@ -315,12 +347,15 @@ def run_single_task(
         "final_answer_text": final_answer_text,
         "refusal_triggered": refusal_triggered,
         "result_matched": scored["result_matched"],
+        "sql_pass": scored["sql_pass"],
+        "strict_e2e_pass": scored["strict_e2e_pass"],
         "e2e_pass": scored["e2e_pass"],
         "failure_mode": scored["failure_mode"],
         "semantic_violations": semantic_violations,
         "thinking_text": thinking_text,
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
+        **({"cost_usd": cost_usd} if cost_usd is not None else {}),
         "latency_ms": latency_ms,
         "timestamp": timestamp,
     }
@@ -366,6 +401,9 @@ def run_model(
     agent_mode: str = "minimal",
     max_turns: int = 6,
     enable_rag: bool = False,
+    require_completion: bool | None = None,
+    resume: bool = False,
+    llm_client_factory: Optional[Callable[[dict, LLMConfig], Any]] = None,
 ) -> dict:
     """Run all tasks for one model; return aggregated result dict."""
     model_name = model_config["name"]
@@ -373,7 +411,11 @@ def run_model(
     model_dir.mkdir(parents=True, exist_ok=True)
 
     llm_config = model_config_to_llm_config(model_config)
-    llm_client = LLMClient(llm_config)
+    llm_client = (
+        llm_client_factory(model_config, llm_config)
+        if llm_client_factory is not None
+        else LLMClient(llm_config)
+    )
 
     _, tasks = load_extended_tasks(catalog, database if verify_db else None, verify_db=verify_db)
     references = load_extended_references(catalog)
@@ -396,14 +438,33 @@ def run_model(
 
     trace_path = model_dir / "trace.jsonl"
     scored_samples: list[dict] = []
+    completed_keys: set[tuple[str, str]] = set()
+    if resume and trace_path.exists():
+        existing = load_trace(trace_path)
+        for rec in existing:
+            key = (str(rec.get("task_id", "")), str(rec.get("run_id", "")))
+            if key[0] and key[1] and key not in completed_keys:
+                completed_keys.add(key)
+                scored_samples.append(rec)
 
-    print(f"\n[{model_name}] Running {len(tasks)} tasks × {repeats} repeat(s)…", flush=True)
+    print(
+        f"\n[{model_name}] Running {len(tasks)} tasks × {repeats} repeat(s)"
+        + (f" (resuming; {len(completed_keys)} already completed)" if completed_keys else "")
+        + "…",
+        flush=True,
+    )
 
-    with TraceWriter(trace_path) as tw:
+    with TraceWriter(trace_path, append=bool(resume and trace_path.exists())) as tw:
         for repeat in range(1, repeats + 1):
             for task in tasks:
                 task_id = task["task_id"]
                 run_id = f"{task_id}_r{repeat:02d}"
+                if (task_id, run_id) in completed_keys:
+                    continue
+                if resume:
+                    stale_dir = model_dir / "traces" / run_id
+                    if stale_dir.exists():
+                        shutil.rmtree(stale_dir)
                 ref = references.get(task_id, {})
                 print(f"  {model_name}/{run_id}: RUNNING", end="", flush=True)
                 try:
@@ -415,10 +476,12 @@ def run_model(
                         run_id=run_id,
                         trace_writer=tw,
                         request_interval=request_interval,
+                        require_completion=require_completion,
                     )
                     status_flag = "✓" if record["e2e_pass"] else f"✗({record['failure_mode']})"
                     print(f" → {status_flag}", flush=True)
                     scored_samples.append(record)
+                    completed_keys.add((task_id, run_id))
                 except OSError as exc:
                     # LLM API failure – stop immediately
                     print(f" → API ERROR: {exc}", flush=True)
@@ -429,14 +492,22 @@ def run_model(
     by_cat = aggregate_by_category(scored_samples, references)
     by_diff = aggregate_by_difficulty(scored_samples, references)
 
-    token_stats = {
+    latencies = [float(s.get("latency_ms", 0) or 0) for s in scored_samples]
+    costs = [float(s["cost_usd"]) for s in scored_samples if s.get("cost_usd") is not None]
+    total_cost = round(sum(costs), 6) if costs else None
+    e2e_passes = int(overall.get("e2e_pass_count") or 0)
+    token_stats: dict[str, Any] = {
         "total_prompt_tokens": sum(s.get("prompt_tokens", 0) or 0 for s in scored_samples),
         "total_completion_tokens": sum(s.get("completion_tokens", 0) or 0 for s in scored_samples),
         "avg_latency_ms": (
-            round(sum(s.get("latency_ms", 0) or 0 for s in scored_samples) / len(scored_samples), 1)
-            if scored_samples else 0.0
+            round(sum(latencies) / len(latencies), 1)
+            if latencies else 0.0
         ),
+        "p95_latency_ms": round(_percentile(latencies, 95.0), 1) if latencies else 0.0,
     }
+    if total_cost is not None:
+        token_stats["total_cost_usd"] = total_cost
+        token_stats["cost_per_pass_usd"] = round(total_cost / e2e_passes, 6) if e2e_passes > 0 else None
 
     result = {
         "model": model_name,
@@ -473,8 +544,8 @@ def run_benchmark(
     model_configs_path: Path,
     model_names: Optional[list[str]],
     output_root: Path,
-    repeats: int = 1,
-    request_interval: float = 0.5,
+    repeats: Optional[int] = None,
+    request_interval: Optional[float] = None,
     verify_db: bool = True,
     task_ids: Optional[set[str]] = None,
     limit: int = 0,
@@ -482,10 +553,25 @@ def run_benchmark(
     agent_mode: str = "minimal",
     max_turns: int = 6,
     enable_rag: bool = False,
+    require_completion: bool | None = None,
+    resume: bool = False,
+    llm_client_factory: Optional[Callable[[dict, LLMConfig], Any]] = None,
 ) -> dict:
     """Run all models and produce unified leaderboard."""
     output_root.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
+
+    bm_defaults = load_benchmark_defaults(model_configs_path)
+    effective_repeats = (
+        int(repeats)
+        if repeats is not None
+        else int(bm_defaults.get("repeats", 1) or 1)
+    )
+    effective_interval = (
+        float(request_interval)
+        if request_interval is not None
+        else float(bm_defaults.get("request_interval_seconds", 0.5))
+    )
 
     model_cfgs = load_model_configs(model_configs_path, model_names)
     all_results: dict[str, dict] = {}
@@ -498,8 +584,8 @@ def run_benchmark(
                 catalog=catalog,
                 database=database,
                 output_dir=output_root,
-                repeats=repeats,
-                request_interval=request_interval,
+                repeats=effective_repeats,
+                request_interval=effective_interval,
                 verify_db=verify_db,
                 task_ids=task_ids,
                 limit=limit,
@@ -507,6 +593,9 @@ def run_benchmark(
                 agent_mode=agent_mode,
                 max_turns=max_turns,
                 enable_rag=enable_rag,
+                require_completion=require_completion,
+                resume=resume,
+                llm_client_factory=llm_client_factory,
             )
             all_results[name] = res
         except KeyboardInterrupt:
@@ -539,7 +628,7 @@ def run_benchmark(
     return all_results
 
 
-def main() -> int:
+def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--catalog", type=Path, required=True,
@@ -563,12 +652,12 @@ def main() -> int:
         help="Root output directory (default: results/benchmark_<stamp>)",
     )
     parser.add_argument(
-        "--repeats", type=int, default=1,
-        help="Number of repeats per task per model (default: 1)",
+        "--repeats", type=int, default=None,
+        help="Number of repeats per task per model (default: from YAML benchmark.repeats or 1)",
     )
     parser.add_argument(
-        "--request-interval", type=float, default=0.5,
-        help="Min seconds between API requests (rate limiting, default: 0.5)",
+        "--request-interval", type=float, default=None,
+        help="Min seconds between API requests (default: from YAML benchmark.request_interval_seconds or 0.5)",
     )
     parser.add_argument(
         "--skip-db-verify", action="store_true",
@@ -589,9 +678,27 @@ def main() -> int:
     parser.add_argument("--agent-mode", choices=("minimal", "tool_calling"), default="minimal")
     parser.add_argument("--enable-rag", action="store_true", help="Retrieve and evaluate local metric knowledge")
     parser.add_argument("--max-turns", type=int, default=6, help="Maximum native model decisions per task")
-    args = parser.parse_args()
+    parser.add_argument(
+        "--strict-completion",
+        action="store_true",
+        help="Require non-FAILED agent status for e2e_pass (strict v2 scoring)",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume from existing <output-root>/<model>/trace.jsonl, skipping completed (task_id, run_id) pairs",
+    )
+    args = parser.parse_args(argv)
     if args.max_turns < 1:
         parser.error("--max-turns must be positive")
+
+    bm_defaults = load_benchmark_defaults(args.model_configs)
+    repeats = args.repeats if args.repeats is not None else int(bm_defaults.get("repeats", 1) or 1)
+    request_interval = (
+        args.request_interval
+        if args.request_interval is not None
+        else float(bm_defaults.get("request_interval_seconds", 0.5))
+    )
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
     output_root = args.output_root or (ROOT / "results" / f"benchmark_{stamp}")
@@ -604,7 +711,8 @@ def main() -> int:
     print(f"  Model config: {args.model_configs}")
     print(f"  Models      : {model_names or 'all'}")
     print(f"  Profile     : {args.profile}")
-    print(f"  Repeats     : {args.repeats}")
+    print(f"  Repeats     : {repeats}")
+    print(f"  Resume      : {args.resume}")
     print(f"  Output      : {output_root.resolve()}")
     print()
 
@@ -615,8 +723,8 @@ def main() -> int:
             model_configs_path=args.model_configs,
             model_names=model_names,
             output_root=output_root,
-            repeats=args.repeats,
-            request_interval=args.request_interval,
+            repeats=repeats,
+            request_interval=request_interval,
             verify_db=not args.skip_db_verify,
             task_ids=task_ids,
             limit=args.limit,
@@ -624,6 +732,8 @@ def main() -> int:
             agent_mode=args.agent_mode,
             max_turns=args.max_turns,
             enable_rag=args.enable_rag,
+            require_completion=True if args.strict_completion else None,
+            resume=args.resume,
         )
     except (ValueError, FileNotFoundError) as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)

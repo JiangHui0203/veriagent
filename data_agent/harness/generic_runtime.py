@@ -7,8 +7,11 @@ import re
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Callable
 
+from ...core.ids import new_run_id, new_trace_id
+from ...core.trace import UnifiedTraceWriter
 from ..llm.prompts import (
     generic_analysis_messages,
     generic_final_answer_messages,
@@ -17,10 +20,15 @@ from ..llm.prompts import (
 )
 from ..llm.schemas import FinalAnswer, SQLGeneration
 from ..runner.answer_validation import verify_structured_answer
+from ..runtime.context_assembler import fit_rows_to_window
+from ..runtime.recovery import RecoveryManager
+from ..runtime.state_machine import AgentState, StateMachineTracker
+from ..verification.consensus_router import ConsensusRouter, GREEN, RED, YELLOW, normalize_generic as _normalized_generic
+from ..verification.l2_structural import run_l2_structural_checks
+from ..verification.pipeline import VerificationPipeline
 from ..workspace import Workspace
 from .audit_receipt import ERRORS, build_receipt, render_markdown
 from .database import EvidenceDB
-from .routing import GREEN, RED, YELLOW, decide
 from .runtime import WINDOW, column_hints, conservative_tokens
 
 
@@ -264,6 +272,8 @@ class GenericSampleRunner:
         *,
         timeout: float = 5.0,
         max_repairs: int = 2,
+        enable_l2_repair: bool = False,
+        json_repair_attempts: int = 2,
     ) -> None:
         self.workspace = workspace
         self.client = client
@@ -271,11 +281,23 @@ class GenericSampleRunner:
         self.profile = workspace.load_profile()
         self.metric_store = workspace.metric_store()
         self.max_repairs = max_repairs
+        self.enable_l2_repair = enable_l2_repair
+        self.json_repair_attempts = json_repair_attempts
+        self._recovery = RecoveryManager(max_repairs=max_repairs)
         self._count_tokens = getattr(client, "count_tokens", conservative_tokens)
 
     @property
     def detail_tables(self) -> list[str]:
         return list(self.profile.get("detail_tables", []))
+
+    @property
+    def unique_parent_tables(self) -> dict[str, set[str]]:
+        result: dict[str, set[str]] = {}
+        for tbl in self.profile.get("tables") or []:
+            pks = tbl.get("primary_key_candidates") or []
+            if pks:
+                result[str(tbl["table"]).lower()] = {str(k).lower() for k in pks}
+        return result
 
     def sample(self, question: str, number: int, handoff: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         c: dict[str, Any] = {
@@ -290,7 +312,7 @@ class GenericSampleRunner:
         }
 
         def generate(stage: str, messages: list[dict[str, str]], schema: Any) -> dict[str, Any]:
-            reply = self.client.generate_json(messages, schema, max_attempts=1)
+            reply = self.client.generate_json(messages, schema, max_attempts=self.json_repair_attempts)
             c["stages"].append(
                 {
                     "stage": stage,
@@ -412,16 +434,35 @@ class GenericSampleRunner:
                             raise ValueError("Query returned zero rows. Check filters and join conditions.")
                         if all(all(v is None for v in row) for row in result["rows"]):
                             raise ValueError("Query returned all-NULL rows.")
+
+                    l2_checks = [
+                        chk.to_dict()
+                        for chk in run_l2_structural_checks(
+                            query,
+                            self.db,
+                            result=result,
+                            metric_ids=c["metric_ids"],
+                            detail_tables=self.detail_tables,
+                            unique_parent_tables=self.unique_parent_tables or None,
+                        )
+                    ]
+                    c["l2_checks"] = l2_checks
+                    if self.enable_l2_repair:
+                        l2_diag = self._recovery.summarize_l2_failures(l2_checks)
+                        if l2_diag is not None and attempt < self.max_repairs:
+                            raise ValueError(l2_diag)
                     break
                 except ERRORS as exc:
                     diagnostic = entry["error"] = str(exc)
                     if c["result"] is None:
                         c["execution_error"] = diagnostic
-                    if attempt == self.max_repairs:
+                    rec_decision = self._recovery.decide_sql_recovery(
+                        attempt=attempt,
+                        diagnostic=diagnostic,
+                    )
+                    if rec_decision.action == "fail_fast":
                         raise
-                    hints = None
-                    if re.search(r"binder error|column.*(not found|does not exist)|referenced column", diagnostic, re.I):
-                        hints = column_hints(query, self.db)
+                    hints = column_hints(query, self.db) if rec_decision.include_column_hints else None
                     sql_messages = generic_sql_repair_messages(
                         question,
                         selected_schemas,
@@ -457,93 +498,30 @@ class GenericSampleRunner:
         return c
 
 
-def _canonical_cell(value: Any, *, collapse_month_start: bool = False) -> list[Any]:
-    if type(value) in (int, float, Decimal):
-        num = Decimal(str(value)).quantize(Decimal("0.01"))
-        exact = format(num, "f").rstrip("0").rstrip(".")
-        return ["number", exact if num else "0"]
-    if isinstance(value, str):
-        text = value.strip()
-        if collapse_month_start and re.fullmatch(r"\d{4}-\d{2}-01(?:[T ]00:00:00(?:\.0+)?)?", text):
-            return ["value", text[:7]]
-        return ["value", text]
-    return ["value", value]
-
-
-def _normalized_generic(candidate: dict[str, Any]) -> list[Any] | None:
-    """Alias-agnostic result normalization for generic multi-row & scalar voting."""
-    if candidate.get("status") == "gap" and candidate.get("gap"):
-        return ["gap", candidate["gap"]]
-    result = candidate.get("result")
-    if result is None or result.get("truncated"):
-        return None
-    rows = result.get("rows") or []
-    columns = result.get("columns") or []
-    if not columns:
-        return None
-    # Detect columns where every non-null string is a month-start date (YYYY-MM-01) so they match YYYY-MM.
-    month_cols = set()
-    for col_idx in range(len(columns)):
-        vals = [str(r[col_idx]).strip() for r in rows if col_idx < len(r) and r[col_idx] is not None]
-        if vals and all(re.fullmatch(r"\d{4}-\d{2}-01(?:[T ]00:00:00(?:\.0+)?)?", v) for v in vals):
-            month_cols.add(col_idx)
-    norm_rows = [
-        [_canonical_cell(row[i], collapse_month_start=(i in month_cols)) for i in range(len(columns))]
-        for row in rows
-    ]
-    return ["result", len(columns), norm_rows]
+_GENERIC_ROUTER = ConsensusRouter(mode="generic")
 
 
 def decide_generic(candidates: list[dict[str, Any]], threshold: int) -> dict[str, Any]:
-    """Execution voting for generic workspaces (invariant to cosmetic column aliases and YYYY-MM vs YYYY-MM-01)."""
-    n = len(candidates)
-    if not 1 <= threshold <= n or len({c["sample"] for c in candidates}) != n:
-        raise ValueError("Invalid vote threshold or duplicate samples")
+    """Execution voting for generic workspaces (delegates to unified ConsensusRouter)."""
+    return _GENERIC_ROUTER.decide(candidates, threshold)
 
-    def _cluster(include_failed: bool) -> list[dict[str, Any]]:
-        grouped: dict[str, dict[str, Any]] = {}
-        for c in candidates:
-            if not include_failed and c["status"] == "failed":
-                continue
-            val = _normalized_generic(c)
-            if val is None:
-                continue
-            key = json.dumps(val, sort_keys=True, ensure_ascii=False)
-            grp = grouped.setdefault(key, {"normalized": val, "samples": []})
-            grp["samples"].append(c["sample"])
-        return sorted(grouped.values(), key=lambda g: (-len(g["samples"]), g["samples"][0]))
 
-    groups = _cluster(include_failed=False)
-    votes = len(groups[0]["samples"]) if groups else 0
-    winner = groups[0]["samples"][0] if groups else None
-    decision = YELLOW
-    if groups:
-        kind = groups[0]["normalized"][0]
-        if kind == "gap" and votes == n:
-            decision = RED
-        elif kind == "result" and votes >= threshold and (len(groups) == 1 or votes > len(groups[1]["samples"])):
-            decision = GREEN
-
-    executions = _cluster(include_failed=True)
-    reps = {json.dumps(g["normalized"], sort_keys=True): g["samples"][0] for g in groups}
-    top = [reps.get(json.dumps(g["normalized"], sort_keys=True), g["samples"][0]) for g in executions[:2]]
-    seen = {c["sql"] for c in candidates if c["sample"] in top}
-    for c in candidates:
-        if len(top) == 2:
-            break
-        if c["status"] == "failed" and (not top or c["sql"] not in seen):
-            top.append(c["sample"])
-            seen.add(c["sql"])
+def summarize_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
+    """Return a compact, JSON-safe summary of one sample draw for receipts & UI persistence."""
+    result = candidate.get("result") or {}
     return {
-        "decision": decision,
-        "votes": votes,
-        "total": n,
-        "threshold": threshold,
-        "winner": winner,
-        "top2": top,
-        "clusters": groups,
-        "execution_clusters": executions,
-        "ineligible": [c["sample"] for c in candidates if c["status"] == "failed"],
+        "sample": candidate.get("sample"),
+        "status": candidate.get("status"),
+        "repairs": candidate.get("repairs", 0),
+        "sql": candidate.get("sql"),
+        "result_shape": candidate.get("result_shape"),
+        "metric_ids": list(candidate.get("metric_ids") or []),
+        "returned_rows": result.get("returned_rows") if isinstance(result, dict) else None,
+        "columns": list(result.get("columns") or []) if isinstance(result, dict) else [],
+        "truncated": bool(result.get("truncated", False)) if isinstance(result, dict) else False,
+        "error": candidate.get("error"),
+        "execution_error": candidate.get("execution_error"),
+        "gap": candidate.get("gap"),
     }
 
 
@@ -557,40 +535,155 @@ def analyze_question(
     escalate_client: Any = None,
     timeout: float = 5.0,
     on_event: Callable[[dict[str, Any]], None] | None = None,
+    run_id: str | None = None,
+    trace_id: str | None = None,
+    task_id: str | None = None,
+    trace_root: Path | None = None,
+    conversation_id: str | None = None,
+    turn_id: str | None = None,
+    versions: dict[str, Any] | None = None,
+    enable_l2_repair: bool = False,
 ) -> dict[str, Any]:
     """Run end-to-end verifiable analysis (sampling + voting + audit receipt) on any Workspace."""
     if n_samples < 1:
         raise ValueError("n_samples must be >= 1")
     vote_threshold = threshold if threshold is not None else (n_samples // 2 + 1 if n_samples > 1 else 1)
+    effective_run_id = run_id or new_run_id()
+    effective_trace_id = trace_id or new_trace_id()
+    effective_task_id = task_id or effective_run_id
+    model_name = str(getattr(client, "model", "unknown"))
+
+    trace_writer: UnifiedTraceWriter | None = None
+    if trace_root is not None:
+        trace_writer = UnifiedTraceWriter(
+            output_root=Path(trace_root),
+            run_id=effective_run_id,
+            task_id=effective_task_id,
+            model=model_name,
+            execution_backend="generic_harness",
+            trace_id=effective_trace_id,
+            workspace_id=workspace.workspace_id,
+            conversation_id=conversation_id,
+            turn_id=turn_id,
+        )
+        trace_writer.emit(
+            event_type="run_started",
+            step=0,
+            status="info",
+            summary=f"Started generic analysis for {workspace.workspace_id}.",
+            data={
+                "workspace_id": workspace.workspace_id,
+                "question": question,
+                "n_samples": n_samples,
+                "threshold": vote_threshold,
+            },
+        )
 
     def emit(event_type: str, data: dict[str, Any]) -> None:
         if on_event is not None:
             on_event({"type": event_type, **data})
 
-    sampler = GenericSampleRunner(workspace, client, timeout=timeout)
-    emit("started", {"workspace_id": workspace.workspace_id, "question": question, "n_samples": n_samples})
+    tracker = StateMachineTracker(initial=AgentState.RECEIVED, trace_writer=trace_writer)
+    tracker.transition(AgentState.PLANNING, trigger="analyze_started", step=0)
 
+    sampler = GenericSampleRunner(
+        workspace,
+        client,
+        timeout=timeout,
+        enable_l2_repair=enable_l2_repair,
+    )
+    emit(
+        "started",
+        {
+            "workspace_id": workspace.workspace_id,
+            "question": question,
+            "n_samples": n_samples,
+            "run_id": effective_run_id,
+            "trace_id": effective_trace_id,
+        },
+    )
+
+    tracker.transition(AgentState.GENERATING, trigger="sampling_started", step=1)
     candidates: list[dict[str, Any]] = []
     for i in range(1, n_samples + 1):
         emit("sample_start", {"sample": i, "total": n_samples})
+        if trace_writer is not None:
+            trace_writer.emit(
+                event_type="sample_started",
+                step=i,
+                status="info",
+                summary=f"Sampling candidate {i}/{n_samples}.",
+                data={"sample": i, "total": n_samples},
+            )
         cand = sampler.sample(question, i)
         candidates.append(cand)
         emit("sample_done", {"sample": i, "status": cand["status"], "repairs": cand["repairs"]})
+        if trace_writer is not None:
+            trace_writer.emit(
+                event_type="sample_completed",
+                step=i,
+                status="success" if cand["status"] != "failed" else "error",
+                summary=f"Candidate {i} finished with status {cand['status']}.",
+                data=summarize_candidate(cand),
+            )
 
-    route = decide_generic(candidates, vote_threshold)
+    any_sql_executed = any(c.get("sql") is not None for c in candidates)
+    if any_sql_executed:
+        tracker.transition(AgentState.EXECUTING, trigger="sql_candidates_collected", step=n_samples)
+        tracker.transition(AgentState.VERIFYING, trigger="verification_started", step=n_samples + 1)
+    else:
+        tracker.transition(AgentState.ROUTING, trigger="no_sql_candidates", step=n_samples + 1)
+
+    verifier = VerificationPipeline(
+        sampler.db,
+        mode="generic",
+        detail_tables=sampler.detail_tables,
+        unique_parent_tables=sampler.unique_parent_tables or None,
+    )
+    resolved_metric_specs = []
+    seen_mids: set[str] = set()
+    for c in candidates:
+        for mid in c.get("metric_ids") or []:
+            if mid not in seen_mids:
+                res_m = sampler.metric_store.lookup(mid)
+                if res_m.ok and isinstance(res_m.result, dict):
+                    resolved_metric_specs.append(res_m.result)
+                    seen_mids.add(mid)
+
     by_id = {c["sample"]: c for c in candidates}
+    candidates_summary = [summarize_candidate(c) for c in candidates]
+
+    route, receipt, receipt_markdown, verification_check_objs = verifier.finalize_delivery(
+        candidates,
+        threshold=vote_threshold,
+        resolved_metrics=resolved_metric_specs or None,
+        run_id=effective_run_id,
+        trace_id=effective_trace_id,
+        task_id=effective_task_id,
+        versions=versions,
+        candidates_summary=candidates_summary,
+    )
+    receipt_id = receipt["receipt_id"]
     top = [by_id[i] for i in route["top2"]]
     primary = by_id[route["winner"]] if route["winner"] else (top or candidates)[0]
 
-    receipt = build_receipt(
-        primary,
-        sampler.db,
-        decision=route["decision"],
-        votes=route["votes"],
-        total=len(candidates),
-        alternatives=top if route["decision"] == YELLOW else [],
-        detail_tables=sampler.detail_tables,
-    )
+    if trace_writer is not None:
+        failed_checks = [c.check_id for c in verification_check_objs if c.status == "FAIL"]
+        trace_writer.emit(
+            event_type="verification_completed",
+            step=n_samples + 1,
+            status="error" if failed_checks else "success",
+            summary=f"VerificationPipeline completed ({len(verification_check_objs)} checks, {len(failed_checks)} failed).",
+            data={
+                "checks": [c.to_dict() for c in verification_check_objs],
+                "downgraded_by": route.get("downgraded_by", []),
+            },
+        )
+
+    if any_sql_executed:
+        tracker.transition(AgentState.FINALIZING, trigger="verification_done", step=n_samples + 1)
+        tracker.transition(AgentState.ROUTING, trigger="consensus_triaged", step=n_samples + 1)
+
     delivery: dict[str, Any] = {"source": "primary", "decision": route["decision"]}
     answer = primary.get("answer") if route["decision"] == GREEN else None
     escalation = None
@@ -606,35 +699,108 @@ def analyze_question(
             }
             for c in top
         ]
-        expert_sampler = GenericSampleRunner(workspace, escalate_client, timeout=timeout)
+        expert_sampler = GenericSampleRunner(
+            workspace,
+            escalate_client,
+            timeout=timeout,
+            enable_l2_repair=enable_l2_repair,
+        )
         expert = expert_sampler.sample(question, 1, handoff=handoff)
-        reviewed = decide([expert], 1)
+        expert_metrics = list(resolved_metric_specs)
+        for mid in expert.get("metric_ids") or []:
+            if mid not in seen_mids:
+                res_m = expert_sampler.metric_store.lookup(mid)
+                if res_m.ok and isinstance(res_m.result, dict):
+                    expert_metrics.append(res_m.result)
+                    seen_mids.add(mid)
+        reviewed, esc_receipt, esc_markdown, _ = verifier.finalize_delivery(
+            [expert],
+            threshold=1,
+            resolved_metrics=expert_metrics or None,
+            run_id=effective_run_id,
+            trace_id=effective_trace_id,
+            task_id=effective_task_id,
+            versions=versions,
+            candidates_summary=[summarize_candidate(expert)],
+        )
         delivery = {"source": "escalation", "decision": reviewed["decision"]}
         answer = expert.get("answer") if reviewed["decision"] == GREEN else None
         escalation = {
             "candidate": expert,
-            "receipt": build_receipt(
-                expert,
-                sampler.db,
-                decision=reviewed["decision"],
-                votes=reviewed["votes"],
-                total=1,
-                detail_tables=sampler.detail_tables,
-            ),
+            "route": reviewed,
+            "receipt_id": esc_receipt["receipt_id"],
+            "receipt": esc_receipt,
+            "receipt_markdown": esc_markdown,
         }
         emit("escalation_done", {"decision": reviewed["decision"]})
 
+    terminal_state = (
+        AgentState.DELIVERED_GREEN
+        if delivery["decision"] == GREEN
+        else (AgentState.DELIVERED_RED if delivery["decision"] == RED else AgentState.DELIVERED_YELLOW)
+    )
+    tracker.transition(
+        terminal_state,
+        trigger="delivery_decided",
+        reason=f"source={delivery['source']} votes={route['votes']}/{len(candidates)}",
+        step=n_samples + 1,
+    )
+
+    if trace_writer is not None:
+        trace_writer.emit(
+            event_type="receipt_issued",
+            step=n_samples + 1,
+            status="success" if delivery["decision"] != YELLOW else "warning",
+            summary=f"Issued audit receipt {receipt_id} ({delivery['decision']}).",
+            data={
+                "receipt_id": receipt_id,
+                "decision": delivery["decision"],
+                "votes": route["votes"],
+                "total": len(candidates),
+            },
+        )
+        trace_writer.emit(
+            event_type="run_finished",
+            step=n_samples + 1,
+            status="success" if delivery["decision"] == GREEN else "stopped",
+            summary=f"Finished with decision {delivery['decision']}.",
+            data={"decision": delivery["decision"]},
+        )
+        trace_writer.finalize(
+            status=delivery["decision"],
+            final_answer=answer or {"answer": "", "key_values": {}, "limitations": []},
+            receipt_id=receipt_id,
+        )
+
     output: dict[str, Any] = {
         "workspace_id": workspace.workspace_id,
+        "run_id": effective_run_id,
+        "trace_id": effective_trace_id,
+        "receipt_id": receipt_id,
         "question": question,
         "route": route,
         "delivery": delivery,
         "answer": answer,
         "receipt": receipt,
-        "receipt_markdown": render_markdown(receipt),
+        "receipt_markdown": receipt_markdown,
         "candidates": candidates,
+        "candidates_summary": candidates_summary,
+        "state_transitions": [asdict(t) for t in tracker.history],
     }
+    if trace_writer is not None:
+        output["trace_path"] = str(trace_writer.trace_path)
+        output["summary_path"] = str(trace_writer.summary_path)
     if escalation is not None:
         output["escalation"] = escalation
-    emit("completed", {"decision": delivery["decision"], "votes": route["votes"], "total": n_samples})
+    emit(
+        "completed",
+        {
+            "decision": delivery["decision"],
+            "votes": route["votes"],
+            "total": n_samples,
+            "run_id": effective_run_id,
+            "trace_id": effective_trace_id,
+            "receipt_id": receipt_id,
+        },
+    )
     return output

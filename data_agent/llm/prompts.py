@@ -5,7 +5,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from ...core.hashing import short_hash
 from ..trace import json_safe
+
+
+def prompt_version(messages: list[dict[str, Any]]) -> str:
+    """Return a deterministic short SHA-256 fingerprint for any prompt message payload."""
+    return short_hash(json_safe(messages), length=12)
 
 
 SYSTEM_MESSAGE = (

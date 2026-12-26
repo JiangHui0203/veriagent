@@ -1,23 +1,24 @@
-"""Compare training prompts and SQL with the frozen extended Olist benchmark."""
+"""Post-training contamination guard backed by Kernel L0 ContaminationFilter & full-suite loader."""
 
 from __future__ import annotations
 
-import re
-import unicodedata
-from collections import Counter
-from functools import lru_cache
+import json
 from pathlib import Path
+from typing import Any, Iterable
 
-from sqlglot import exp, parse
-from sqlglot.errors import SqlglotError
-from sqlglot.optimizer.normalize_identifiers import normalize_identifiers
-from sqlglot.optimizer.scope import Scope, traverse_scope
-
+from veriagent.core.contamination import (
+    ContaminationFilter as _CoreContaminationFilter,
+    MultiBenchmarkContaminationGuard,
+    canonicalize_sql_template as _sql_template,
+    extract_question_features as _features,
+    extract_sql_templates as _templates,
+)
 from veriagent.data_agent.db import PROJECT_DIR
 from veriagent.evaluation.extended_catalog import load_extended_references, load_extended_tasks
 
 
 FROZEN_CATALOG = PROJECT_DIR / "results" / "extended_catalog_v1"
+FROZEN_CATALOG_V2 = PROJECT_DIR / "results" / "extended_catalog_v2"
 
 
 def load_test_tasks(catalog: Path = FROZEN_CATALOG) -> list[dict]:
@@ -39,160 +40,149 @@ def load_test_tasks(catalog: Path = FROZEN_CATALOG) -> list[dict]:
     return joined
 
 
-# Longest Olist terms first. Han characters without a dictionary entry remain
-# individual tokens, so Chinese needs neither whitespace nor a segmenter.
-_WORDS = re.compile(
-    r"客户支付金额|商品销售额|真实消费者|购买时间|客户|支付|金额|订单|签收|统计|商品|运费|"
-    r"数据库|数据来源|多少|获取|限定|均值|评分|"
-    r"[a-z]+(?:_[a-z]+)*|[0-9]+|[^\W_]", re.UNICODE
-)
-_FUNCTION_WORDS = {"统计", "的", "从", "在", "内", "为", "是", "多少", "获取", "限定"}
+class ContaminationFilter(_CoreContaminationFilter):
+    """Backward-compatible Olist-aware contamination filter backed by Kernel L0."""
 
-
-def _bigrams(sequence):
-    return frozenset(zip(sequence, sequence[1:])) or frozenset((x,) for x in sequence)
-
-
-@lru_cache(maxsize=2048)
-def _features(question):
-    text = unicodedata.normalize("NFKC", question).casefold()
-    text = re.sub(r"我想知道|我想了解|请告诉我|请帮我|麻烦[您你]?|劳烦|请问|帮我", "", text)
-    text = re.sub(r"计算|查询|算出|求出|核算", "统计", text)
-    text = re.sub(r"已(?:经)?(?:送达|签收|收货)", "已签收", text)
-    text = re.sub(r"(?:买家|顾客|客户)(?:实付|支付)(?:金额|总额)", "客户支付金额", text)
-    text = re.sub(r"订单(?:数量|数目|总量|总数)", "订单数", text)
-    text = re.sub(r"(?:一共|总共)?有?多少[笔个]?订单", "订单数", text)
-    text = re.sub(r"平均值?", "均值", text)
-    text = re.sub(r"(?:客户|顾客)?满意度评分|评价得分|评价分数", "评分", text)
-    text = re.sub(r"\d+", "0", text)
-    words = _WORDS.findall(text)
-    chars = "".join(words)
-    return chars, _bigrams(chars), _bigrams(words), frozenset(words) - _FUNCTION_WORDS
-
-
-def _jaccard(left, right):
-    intersection = len(left & right)
-    return intersection / (len(left) + len(right) - intersection) if intersection else 0.0
-
-
-def _sql_template(query: exp.Query) -> str:
-    """Keep physical tables, columns and operators. Abstract literals and aliases."""
-    normalize_identifiers(query, dialect="duckdb")
-    # Resolve references to derived columns before dropping their output aliases.
-    # A renamed SUM in a CTE and its outer reference then get the same fingerprint.
-    projections = {}
-    for scope in traverse_scope(query):
-        projections[scope] = {name: f"_col{i}" for i, name in enumerate(scope.expression.named_selects)}
-        sources = {name: source for name, (_, source) in scope.selected_sources.items()}
-        for column in scope.columns:
-            candidates = [sources.get(column.table)] if column.table else sources.values()
-            names = {projections[s][column.name] for s in candidates
-                     if isinstance(s, Scope) and column.name in projections.get(s, {})}
-            if len(names) == 1:
-                column.set("this", exp.to_identifier(names.pop()))
-            column.set("table", None)
-    cte_names = {}
-    for i, cte in enumerate(query.find_all(exp.CTE)):
-        cte_names[cte.alias] = f"_cte{i}"
-        cte.args["alias"].set("this", exp.to_identifier(f"_cte{i}"))
-    for table in query.find_all(exp.Table):
-        table.set("alias", None)
-        if table.name in cte_names:
-            table.set("this", exp.to_identifier(cte_names[table.name]))
-    for subquery in query.find_all(exp.Subquery):
-        subquery.set("alias", None)
-    for alias in list(query.find_all(exp.Alias)):
-        alias.replace(alias.this)
-    for ident in query.find_all(exp.Identifier):
-        ident.set("quoted", False)
-    for cast in list(query.find_all(exp.Cast)):
-        if isinstance(cast.this, exp.Literal) and cast.to.this in exp.DataType.TEMPORAL_TYPES:
-            cast.replace(exp.Placeholder())
-    for literal in list(query.find_all(exp.Literal)):
-        literal.replace(exp.Placeholder())
-    # Conjunct order, like formatting and comments, is immaterial to a template.
-    for node in list(query.find_all(exp.And)):
-        if not isinstance(node.parent, exp.And):
-            terms = sorted(node.flatten(), key=lambda term: term.sql(comments=False))
-            node.replace(exp.and_(*terms, wrap=False))
-    return query.sql(dialect="duckdb", comments=False)
-
-
-@lru_cache(maxsize=2048)
-def _templates(sql):
-    if not sql:
-        return frozenset()
-    try:
-        return frozenset(_sql_template(query) for query in parse(sql, read="duckdb")
-                         if isinstance(query, exp.Query))
-    except SqlglotError:
-        # Failed model SQL is a legitimate rejected response. Its prompt is
-        # still screened, and it cannot pass the independent DuckDB replay.
-        return frozenset()
-
-
-class ContaminationFilter:
-    """Index the held-out set once and count one decision per candidate or run."""
-
-    def __init__(self, test_tasks, threshold=0.65):
-        if not 0 < threshold <= 1:
-            raise ValueError("threshold must be in (0, 1]")
-        self.threshold = threshold
-        self.ids = set()
-        self.questions = []
-        self.templates = set()
-        self.checked = 0
-        self.reasons = Counter()
-        frozen_by_id = None
-        for task in test_tasks:
-            if task.get("task_id"):
-                self.ids.add(task["task_id"])
-            self.questions.append(_features(task["question"]))
-            sql = task.get("gold_sql", task.get("sql"))
-            if task.get("is_answerable") and not sql:
-                # Callers can pass the question-only runtime rows directly.
-                # Recover their verified SQL instead of silently omitting that check.
-                if frozen_by_id is None:
-                    frozen_by_id = {t["task_id"]: t for t in load_test_tasks()}
-                source = frozen_by_id.get(task.get("task_id"))
-                if not source or source["question"] != task["question"] or not source["gold_sql"]:
-                    raise ValueError(f"Missing reference SQL for {task.get('task_id')}")
-                sql = source["gold_sql"]
-            if sql:
-                templates = _templates(sql)
-                if not templates:
-                    raise ValueError(f"Unrecognized reference SQL for {task.get('task_id')}")
-                self.templates.update(templates)
-
-    def _question_matches(self, question):
-        text, chars, words, unigrams = _features(question)
-        return bool(text) and any(
-            (test_text and test_text in text)
-            or _jaccard(chars, test_chars) >= self.threshold
-            or _jaccard(words, test_words) >= self.threshold
-            or _jaccard(unigrams, test_unigrams) >= self.threshold
-            for test_text, test_chars, test_words, test_unigrams in self.questions
+    def __init__(self, test_tasks: Iterable[dict[str, Any]], threshold: float = 0.65) -> None:
+        super().__init__(
+            test_tasks,
+            threshold=threshold,
+            sql_fallback_loader=lambda: {t["task_id"]: t for t in load_test_tasks()},
         )
 
-    def rejects(self, question, *sqls, task_id=None, response_text="", context_texts=()):
-        self.checked += 1
-        if task_id in self.ids:
-            reason = "frozen_id"
-        elif (self._question_matches(question) or (response_text and self._question_matches(response_text))
-              or any(self._question_matches(text) for text in context_texts)):
-            reason = "question_ngram"
-        elif any(self.templates.intersection(_templates(sql)) for sql in sqls if sql):
-            reason = "sql_template"
-        else:
-            return False
-        self.reasons[reason] += 1
-        return True
 
-    def statistics(self):
-        return {"checked": self.checked, "filtered": sum(self.reasons.values()),
-                "by_reason": dict(self.reasons), "threshold": self.threshold}
-
-
-def is_contaminated(question, sql, test_tasks, threshold=0.65):
+def is_contaminated(question, sql, test_tasks, threshold=0.65) -> bool:
     """Return whether either the question or SQL matches a held-out task."""
     return ContaminationFilter(test_tasks, threshold).rejects(question, sql)
+
+
+def build_full_contamination_guard(
+    *,
+    threshold: float = 0.65,
+    include_frozen_v1: bool = True,
+    include_frozen_v2: bool = True,
+    include_extended_in_memory: bool = True,
+    include_challenge: bool = True,
+    include_memory_suites: bool = True,
+    include_multi_turn: bool = True,
+    include_v0_tasks: bool = True,
+) -> MultiBenchmarkContaminationGuard:
+    """Build a multi-suite contamination guard covering ALL protected VeriAgent evaluation sets."""
+    guard = MultiBenchmarkContaminationGuard(threshold=threshold)
+
+    if include_frozen_v1 and (FROZEN_CATALOG / "manifest.json").is_file():
+        guard.register_suite("olist_extended_v1", load_test_tasks(FROZEN_CATALOG))
+    elif include_extended_in_memory:
+        from veriagent.evaluation.extended_tasks import EXTENDED_TASKS
+
+        guard.register_suite(
+            "olist_extended_v1_code",
+            [
+                {
+                    "task_id": t.task_id,
+                    "question": t.question,
+                    "is_answerable": t.is_answerable,
+                    "gold_sql": t.gold_sql,
+                }
+                for t in EXTENDED_TASKS
+            ],
+        )
+
+    if include_frozen_v2 and (FROZEN_CATALOG_V2 / "manifest.json").is_file():
+        guard.register_suite("olist_extended_v2", load_test_tasks(FROZEN_CATALOG_V2))
+    elif include_extended_in_memory:
+        from veriagent.evaluation.extended_tasks_v2 import EXTENDED_TASKS_V2
+
+        guard.register_suite(
+            "olist_extended_v2_code",
+            [
+                {
+                    "task_id": t.task_id,
+                    "question": t.question,
+                    "is_answerable": t.is_answerable,
+                    "gold_sql": t.gold_sql,
+                }
+                for t in EXTENDED_TASKS_V2
+            ],
+        )
+
+    if include_challenge:
+        from veriagent.evaluation.challenge_reference import reference_sql
+        from veriagent.evaluation.challenge_tasks import SCENARIOS
+
+        guard.register_suite(
+            "challenge_test",
+            [
+                {
+                    "task_id": s.task_id,
+                    "question": s.question,
+                    "is_answerable": True,
+                    "gold_sql": reference_sql(s),
+                }
+                for s in SCENARIOS
+                if s.split == "test"
+            ],
+        )
+
+    if include_memory_suites:
+        from veriagent.evaluation.memory_tasks import MEMORY_TASK_SUITES
+
+        mem_tasks = []
+        for suite_name, tasks in MEMORY_TASK_SUITES.items():
+            for t in tasks:
+                mem_tasks.append(
+                    {
+                        "task_id": f"mem_{suite_name}_{t['task_id']}",
+                        "question": t["question"],
+                        "is_answerable": False,
+                    }
+                )
+        if mem_tasks:
+            guard.register_suite("memory_suites", mem_tasks)
+
+    if include_multi_turn:
+        from veriagent.evaluation.multi_turn_tasks import MULTI_TURN_BENCHMARK
+
+        mt_tasks = []
+        for dialog in MULTI_TURN_BENCHMARK:
+            for idx, turn in enumerate(dialog.get("turns", []), start=1):
+                mt_tasks.append(
+                    {
+                        "task_id": f"{dialog['dialog_id']}_T{idx}",
+                        "question": turn["question"],
+                        "is_answerable": False,
+                    }
+                )
+        if mt_tasks:
+            guard.register_suite("multi_turn_v1", mt_tasks)
+
+    v0_path = PROJECT_DIR / "datasets" / "olistbr" / "tasks" / "v0" / "tasks_v0.jsonl"
+    if include_v0_tasks and v0_path.is_file():
+        v0_rows = [
+            json.loads(line)
+            for line in v0_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        guard.register_suite(
+            "olist_v0",
+            [
+                {"task_id": r["task_id"], "question": r["question"], "is_answerable": False}
+                for r in v0_rows
+            ],
+        )
+
+    return guard
+
+
+__all__ = [
+    "ContaminationFilter",
+    "FROZEN_CATALOG",
+    "FROZEN_CATALOG_V2",
+    "MultiBenchmarkContaminationGuard",
+    "_features",
+    "_sql_template",
+    "_templates",
+    "build_full_contamination_guard",
+    "is_contaminated",
+    "load_test_tasks",
+]

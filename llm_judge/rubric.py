@@ -51,6 +51,22 @@ class Dimension:
         return "\n".join(lines)
 
 
+@dataclass(frozen=True)
+class RubricSpec:
+    """Domain-configurable rubric specification decoupling LLM-Judge from Olist."""
+
+    name: str
+    domain_description: str
+    dimensions: tuple[Dimension, ...]
+    pass_composite: float = 3.5
+    min_dimension: int = 2
+    question_language_hint: str = ""
+
+    @property
+    def by_id(self) -> dict[str, Dimension]:
+        return {d.id: d for d in self.dimensions}
+
+
 RUBRIC: tuple[Dimension, ...] = (
     Dimension(
         id="analysis_reasoning",
@@ -150,6 +166,114 @@ RUBRIC_BY_ID: dict[str, Dimension] = {d.id: d for d in RUBRIC}
 PASS_COMPOSITE_THRESHOLD = 3.5
 PASS_MIN_DIMENSION_SCORE = 2
 
+OLIST_RUBRIC_SPEC = RubricSpec(
+    name="olist_sql_v1",
+    domain_description="a Brazilian e-commerce database (Olist)",
+    dimensions=RUBRIC,
+    pass_composite=PASS_COMPOSITE_THRESHOLD,
+    min_dimension=PASS_MIN_DIMENSION_SCORE,
+    question_language_hint="Chinese",
+)
+
+GENERIC_DATA_AGENT_RUBRIC: tuple[Dimension, ...] = (
+    Dimension(
+        id="analysis_reasoning",
+        display_name="Analysis Reasoning",
+        display_name_zh="分析思路合理性",
+        weight=1.0,
+        guidance=(
+            "Evaluate whether the agent correctly decomposed the user question into "
+            "requested metrics, entity/time/status filters, grouping dimensions, and "
+            "detected data gaps or unanswerable requests without inventing metrics."
+        ),
+        anchors=(
+            AnchorPoint(1, "Completely Wrong",
+                        "Misidentified metrics or silently applied wrong filters; "
+                        "failed to detect an unanswerable question."),
+            AnchorPoint(2, "Mostly Wrong",
+                        "Identified some metrics correctly but missed critical "
+                        "filters or chose the wrong entity/time scope."),
+            AnchorPoint(3, "Partially Correct",
+                        "Core metric is right but one secondary filter or scope "
+                        "constraint is incorrect."),
+            AnchorPoint(4, "Mostly Correct",
+                        "All metrics and major filters correct; minor ambiguity "
+                        "in one boundary condition."),
+            AnchorPoint(5, "Fully Correct",
+                        "All metrics, filters, scope, and unanswerable detection "
+                        "are flawless."),
+        ),
+    ),
+    Dimension(
+        id="sql_correctness",
+        display_name="SQL Correctness",
+        display_name_zh="SQL 规范与口径准确性",
+        weight=1.0,
+        guidance=(
+            "Evaluate the generated SQL against: (a) syntactic validity, "
+            "(b) correct aggregation grain matching the business entity, "
+            "(c) correct timestamp/filter columns from the workspace schema, "
+            "(d) JOIN fanout prevention (pre-aggregate before joining one-to-many "
+            "detail tables), and (e) exact entity deduplication (DISTINCT) for counts."
+        ),
+        anchors=(
+            AnchorPoint(1, "Broken / Unexecutable",
+                        "SQL has syntax errors, references non-existent tables "
+                        "or columns, or fails completely."),
+            AnchorPoint(2, "Executes but Semantically Wrong",
+                        "SQL runs but produces wrong numbers due to grain error, "
+                        "JOIN fanout, or wrong filter/time column."),
+            AnchorPoint(3, "Mostly Correct with One Flaw",
+                        "SQL is correct except for one semantic issue (e.g., "
+                        "missing DISTINCT or minor filter omission)."),
+            AnchorPoint(4, "Correct with Minor Style Issue",
+                        "SQL is semantically correct; minor style redundancy "
+                        "that does not alter query results."),
+            AnchorPoint(5, "Fully Correct and Clean",
+                        "SQL is semantically exact and well-structured across "
+                        "grain, aggregation, filters, and joins."),
+        ),
+    ),
+    Dimension(
+        id="conclusion_quality",
+        display_name="Conclusion Quality",
+        display_name_zh="最终结论解释质量（无幻觉）",
+        weight=1.0,
+        guidance=(
+            "Evaluate the final answer text for: (a) exact faithfulness to the "
+            "SQL result (zero fabricated numbers), (b) appropriate refusal when data "
+            "or metrics are unavailable, (c) clear units and scope caveats, and "
+            "(d) no unsupported causal or factual claims."
+        ),
+        anchors=(
+            AnchorPoint(1, "Severe Hallucination",
+                        "Final answer fabricates numbers not in the SQL result, "
+                        "or fails to refuse an unanswerable question."),
+            AnchorPoint(2, "Significant Errors",
+                        "Numbers roughly match SQL but have material rounding, "
+                        "unit, or partial hallucination errors."),
+            AnchorPoint(3, "Acceptable",
+                        "Numbers match SQL; minor presentational issues "
+                        "(missing units or slightly ambiguous phrasing)."),
+            AnchorPoint(4, "Good",
+                        "Numbers match SQL; units, scope, and metric names are "
+                        "clear; refusal is accurately stated when needed."),
+            AnchorPoint(5, "Excellent",
+                        "Perfect fidelity to SQL evidence; clear units and scope; "
+                        "appropriate refusal; zero unsupported claims."),
+        ),
+    ),
+)
+
+GENERIC_DATA_AGENT_RUBRIC_SPEC = RubricSpec(
+    name="generic_data_agent_v1",
+    domain_description="a structured relational SQL workspace database",
+    dimensions=GENERIC_DATA_AGENT_RUBRIC,
+    pass_composite=PASS_COMPOSITE_THRESHOLD,
+    min_dimension=PASS_MIN_DIMENSION_SCORE,
+    question_language_hint="",
+)
+
 
 # ---------------------------------------------------------------------------
 # Score container
@@ -175,19 +299,22 @@ class RubricScore:
         ):
             self._recompute()
 
-    def _recompute(self) -> None:
+    def _recompute(self, rubric_spec: Optional[RubricSpec] = None) -> None:
         scores = {
             "analysis_reasoning": self.analysis_reasoning,
             "sql_correctness": self.sql_correctness,
             "conclusion_quality": self.conclusion_quality,
         }
-        total_w = sum(d.weight for d in RUBRIC)
+        dims = rubric_spec.dimensions if rubric_spec is not None else RUBRIC
+        pass_comp = rubric_spec.pass_composite if rubric_spec is not None else PASS_COMPOSITE_THRESHOLD
+        min_dim = rubric_spec.min_dimension if rubric_spec is not None else PASS_MIN_DIMENSION_SCORE
+        total_w = sum(d.weight for d in dims if d.id in scores) or 1.0
         self.composite = sum(
-            scores[d.id] * d.weight for d in RUBRIC
+            scores[d.id] * d.weight for d in dims if d.id in scores
         ) / total_w
         self.judge_pass = (
-            self.composite >= PASS_COMPOSITE_THRESHOLD
-            and min(scores.values()) >= PASS_MIN_DIMENSION_SCORE
+            self.composite >= pass_comp
+            and min(scores.values()) >= min_dim
         )
 
     def to_dict(self) -> dict:

@@ -13,6 +13,12 @@ dependencies = ["duckdb>=1.1,<2", "python-dotenv>=1,<2", "sqlglot==30.27.0", "mc
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10"]
+studio = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.30,<1",
+  "python-multipart>=0.0.9,<1",
+  "httpx>=0.27,<1",
+]
 frameworks = ["langgraph>=1,<2", "langsmith>=0.16,<1"]
 
 [project.scripts]
@@ -25,6 +31,7 @@ veriagent-semantic-eval = "veriagent.scripts.data_agent.run_semantic_evaluation:
 package-dir = {veriagent = "."}
 packages = [
   "veriagent",
+  "veriagent.core",
   "veriagent.api",
   "veriagent.data_agent",
   "veriagent.data_agent.conversation",
@@ -32,10 +39,14 @@ packages = [
   "veriagent.data_agent.llm",
   "veriagent.data_agent.memory",
   "veriagent.data_agent.runner",
+  "veriagent.data_agent.runtime",
   "veriagent.data_agent.tools",
   "veriagent.data_agent.trace",
+  "veriagent.data_agent.verification",
   "veriagent.data_agent.workspace",
   "veriagent.evaluation",
+  "veriagent.evaluation.core",
+  "veriagent.governance",
   "veriagent.llm_judge",
   "veriagent.mcp_server",
   "veriagent.post_training",

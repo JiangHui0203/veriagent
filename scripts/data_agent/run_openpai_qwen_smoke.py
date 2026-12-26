@@ -15,11 +15,11 @@ from veriagent.data_agent.tools.registry import create_registry
 from veriagent.data_agent.trace import load_trace
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TASKS_FILE = (
-    PROJECT_ROOT / "veriagent" / "datasets" / "olistbr" / "tasks" / "v0" / "tasks_v0.jsonl"
+    PROJECT_ROOT / "datasets" / "olistbr" / "tasks" / "v0" / "tasks_v0.jsonl"
 )
-DEFAULT_DATABASE = PROJECT_ROOT / "veriagent" / "datasets" / "olistbr" / "ecommerce.duckdb"
+DEFAULT_DATABASE = PROJECT_ROOT / "datasets" / "olistbr" / "ecommerce.duckdb"
 DEFAULT_OUTPUT_ROOT = PROJECT_ROOT / "results" / "data_agent" / "qwen3_8b_smoke_v0"
 SMOKE_TASK_IDS = ("DA01", "DA02", "DA10")
 EXECUTION_BACKEND = "OpenPAI"

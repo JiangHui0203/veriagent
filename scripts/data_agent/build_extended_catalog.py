@@ -17,16 +17,17 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 if __package__ in {None, ""}:
     sys.path.insert(0, str(ROOT.parent))
 
 from veriagent.data_agent.db import DEFAULT_DATABASE_PATH
 from veriagent.evaluation.extended_catalog import build_extended_catalog
-from veriagent.evaluation.extended_tasks import EXTENDED_TASKS, validate_extended_tasks
+from veriagent.evaluation.extended_tasks import EXTENDED_TASKS, VERSION, validate_extended_tasks
+from veriagent.evaluation.extended_tasks_v2 import EXTENDED_TASKS_V2, VERSION_V2
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--database",
@@ -41,6 +42,12 @@ def main() -> int:
         help="Output directory for the frozen catalog",
     )
     parser.add_argument(
+        "--catalog-version",
+        choices=["v1", "v2"],
+        default="v1",
+        help="Catalog revision to build: v1 (historical baseline) or v2 (fixed TW* end-date bounds)",
+    )
+    parser.add_argument(
         "--overwrite",
         action="store_true",
         help="Overwrite existing output directory",
@@ -50,26 +57,29 @@ def main() -> int:
         action="store_true",
         help="Validate task definitions only; skip DB execution",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+
+    tasks = EXTENDED_TASKS_V2 if args.catalog_version == "v2" else EXTENDED_TASKS
+    version = VERSION_V2 if args.catalog_version == "v2" else VERSION
 
     # Always validate task definitions first
     try:
-        validate_extended_tasks()
+        validate_extended_tasks(tasks)
     except ValueError as exc:
         print(f"[ERROR] Task validation failed: {exc}", file=sys.stderr)
         return 2
 
     by_cat: dict[str, dict] = {}
-    for t in EXTENDED_TASKS:
+    for t in tasks:
         entry = by_cat.setdefault(t.category, {"total": 0, "answerable": 0, "unanswerable": 0})
         entry["total"] += 1
         if t.is_answerable:
             entry["answerable"] += 1
         else:
             entry["unanswerable"] += 1
-    unanswerable_ratio = sum(1 for t in EXTENDED_TASKS if not t.is_answerable) / len(EXTENDED_TASKS)
+    unanswerable_ratio = sum(1 for t in tasks if not t.is_answerable) / len(tasks)
 
-    print(f"Extended task set: {len(EXTENDED_TASKS)} tasks")
+    print(f"Extended task set ({version}): {len(tasks)} tasks")
     for cat, info in sorted(by_cat.items()):
         print(f"  {cat}: {info['total']} total "
               f"({info['answerable']} answerable, {info['unanswerable']} unanswerable)")
@@ -91,6 +101,8 @@ def main() -> int:
         manifest = build_extended_catalog(
             database=args.database,
             output=args.output,
+            tasks=tasks,
+            version=version,
             overwrite=args.overwrite,
         )
     except FileExistsError as exc:

@@ -9,6 +9,7 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 from sqlglot.optimizer.scope import Scope, traverse_scope
 
+from ...core.ids import new_receipt_id
 from ..tools.metric_rules import machine_rules
 from .database import EvidenceDB, parse_query
 from .probes import count_probes
@@ -144,18 +145,34 @@ def group_keys(source):
         return []
     select = source.expression
     group = select.args.get("group")
-    if not group or not group.expressions or any(group.args.get(k) for k in ("rollup", "cube", "grouping_sets")):
-        return []
-    keys = []
-    for term in group.expressions:
-        output = next((p.alias_or_name for p in select.expressions
-                       if (p.this if isinstance(p, exp.Alias) else p) == term), None)
-        if not output:
-            return []
-        if source.outer_columns:
-            output = dict(zip(select.named_selects, source.outer_columns)).get(output, output)
-        keys.append(output)
-    return keys
+    if group and group.expressions and not any(group.args.get(k) for k in ("rollup", "cube", "grouping_sets")):
+        keys = []
+        for term in group.expressions:
+            output = next((p.alias_or_name for p in select.expressions
+                           if (p.this if isinstance(p, exp.Alias) else p) == term), None)
+            if not output:
+                return []
+            if source.outer_columns:
+                output = dict(zip(select.named_selects, source.outer_columns)).get(output, output)
+            keys.append(output)
+        return keys
+
+    # Also recognize `SELECT DISTINCT col1 [, col2 ...]` (without DISTINCT ON / windows) as unique keys.
+    distinct = select.args.get("distinct")
+    if distinct is not None and not distinct.args.get("on") and select.expressions:
+        keys = []
+        for proj in select.expressions:
+            inner = proj.this if isinstance(proj, exp.Alias) else proj
+            if isinstance(inner, (exp.Star, exp.Window)) or list(inner.find_all(exp.Window)):
+                return []
+            output = proj.alias_or_name
+            if not output:
+                return []
+            if source.outer_columns:
+                output = dict(zip(select.named_selects, source.outer_columns)).get(output, output)
+            keys.append(output)
+        return keys
+    return []
 
 
 def join_shapes(scope, detail_tables):
@@ -275,7 +292,23 @@ def signatures(ast):
     return terms
 
 
-def build_receipt(candidate, db: EvidenceDB, *, decision, votes, total, alternatives=(), detail_tables=None):
+def build_receipt(
+    candidate,
+    db: EvidenceDB,
+    *,
+    decision,
+    votes,
+    total,
+    alternatives=(),
+    detail_tables=None,
+    receipt_id=None,
+    run_id=None,
+    trace_id=None,
+    task_id=None,
+    versions=None,
+    candidates_summary=None,
+    checks=None,
+):
     query = candidate.get("sql")
     scope = {}
     counts = []
@@ -295,15 +328,45 @@ def build_receipt(candidate, db: EvidenceDB, *, decision, votes, total, alternat
         for branch, delta in zip(branches, (a - b, b - a)):
             branch["distinct_terms"] = sorted(delta)
     result = candidate.get("result")
-    return {"parsed": parsed, "scope": scope,
-            "cardinality": {"main_rows": result["returned_rows"] if result else None,
-                            "execution_error": candidate.get("execution_error"), "probes": counts},
-            "confidence": {"decision": decision, "votes": votes, "total": total,
-                           "repairs": candidate.get("repairs", 0), "branches": branches,
-                           "gap_evidence": candidate.get("gap"), "error": candidate.get("error")},
-            "reproduce": {"sql": query, "metric_ids": candidate.get("metric_ids", []),
-                          "database": db.path.name, "coverage": db.coverage(scope.get("tables") or None)},
-            "result": result}
+    receipt = {
+        "receipt_id": receipt_id or new_receipt_id(),
+        "parsed": parsed,
+        "scope": scope,
+        "cardinality": {
+            "main_rows": result["returned_rows"] if result else None,
+            "execution_error": candidate.get("execution_error"),
+            "probes": counts,
+        },
+        "confidence": {
+            "decision": decision,
+            "votes": votes,
+            "total": total,
+            "repairs": candidate.get("repairs", 0),
+            "branches": branches,
+            "gap_evidence": candidate.get("gap"),
+            "error": candidate.get("error"),
+        },
+        "reproduce": {
+            "sql": query,
+            "metric_ids": candidate.get("metric_ids", []),
+            "database": db.path.name,
+            "coverage": db.coverage(scope.get("tables") or None),
+        },
+        "result": result,
+    }
+    if run_id is not None:
+        receipt["run_id"] = run_id
+    if trace_id is not None:
+        receipt["trace_id"] = trace_id
+    if task_id is not None:
+        receipt["task_id"] = task_id
+    if versions is not None:
+        receipt["versions"] = versions
+    if candidates_summary is not None:
+        receipt["candidates_summary"] = candidates_summary
+    if checks is not None:
+        receipt["checks"] = checks
+    return receipt
 
 
 def render_json(receipt):

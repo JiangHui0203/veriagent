@@ -28,14 +28,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 if __package__ in {None, ""}:
     sys.path.insert(0, str(ROOT.parent))
 
 from veriagent.evaluation.regression_report import (
     RegressionComparison,
+    apply_holm_bonferroni,
     build_regression_markdown,
     compare_runs,
+    evaluate_regression_gate,
     resolve_model_pairs,
     write_regression_json,
 )
@@ -103,6 +105,29 @@ def main(argv: Optional[list[str]] = None) -> int:
         default=50,
         help="Max Fixed/Regressed rows rendered per table (0 = unlimited, default: 50)",
     )
+    parser.add_argument(
+        "--fail-on-regression",
+        action="store_true",
+        help="Return exit code 1 if regression gate thresholds are violated",
+    )
+    parser.add_argument(
+        "--max-regressed",
+        type=int,
+        default=0,
+        help="Maximum allowed regressed samples when --fail-on-regression is set (default: 0)",
+    )
+    parser.add_argument(
+        "--min-net-gain",
+        type=int,
+        default=None,
+        help="Optional minimum required net fix gain (Fixed - Regressed) when gating",
+    )
+    parser.add_argument(
+        "--max-e2e-drop",
+        type=float,
+        default=0.0,
+        help="Maximum allowed E2E pass rate drop (fraction, e.g. 0.01 = 1pp) when gating",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -123,6 +148,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 2
 
+    apply_holm_bonferroni(comparisons)
     output_md = args.output or (optimized_dir / "regression_report.md")
     json_out = None if args.no_json else (args.json_output or (output_md.parent / "regression_summary.json"))
 
@@ -151,6 +177,18 @@ def main(argv: Optional[list[str]] = None) -> int:
     print(f"[Regression] Markdown written to: {output_md}")
     if json_out is not None:
         print(f"[Regression] JSON written to    : {json_out}")
+
+    if args.fail_on_regression:
+        passed, violations = evaluate_regression_gate(
+            comparisons,
+            max_regressed=args.max_regressed,
+            min_net_gain=args.min_net_gain,
+            max_e2e_drop=args.max_e2e_drop,
+        )
+        if not passed:
+            for msg in violations:
+                print(f"[GATE FAILED] {msg}", file=sys.stderr)
+            return 1
     return 0
 
 

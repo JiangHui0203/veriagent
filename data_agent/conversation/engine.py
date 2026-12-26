@@ -8,13 +8,44 @@ import uuid
 from decimal import Decimal
 from typing import Any, Callable
 
-from ..harness.generic_runtime import analyze_question
+from ...core.contracts import TaskContract
+from ...core.ids import new_run_id, new_trace_id
+from ...core.trace import UnifiedTraceWriter
+from ...core.versioning import VersionStamp, current_git_sha
 from ..harness.routing import GREEN, RED, YELLOW
+from ..runtime.engine import AgentRuntime
 from ..workspace import Workspace, WorkspaceManager
 from .models import AnalysisContext, ConversationState, TurnRecord, TurnTrace
 from .resolver import resolve_context, select_base_context, update_conversation_summary
 from .router import enforce_execution_policy, route_followup
 from .store import ConversationStore, _utc_now, compute_workspace_fingerprints
+
+
+_LLM_ERROR_MARKERS = (
+    "llm_api_error",
+    "json_parse_error",
+    "json_schema_error",
+    "model_request_budget_exhausted",
+    "api http",
+    "connection refused",
+    "timed out",
+    "llm ",
+)
+
+
+def _classify_zero_vote_failure(candidates: list[dict[str, Any]]) -> str:
+    """Distinguish LLM/API failures from DuckDB SQL execution failures when 0 votes succeed."""
+    if not candidates:
+        return "sql_execution_error"
+    has_sql_exec_error = any(c.get("execution_error") for c in candidates)
+    llm_failures = 0
+    for cand in candidates:
+        err = str(cand.get("error") or "").lower()
+        if any(marker in err for marker in _LLM_ERROR_MARKERS) and not cand.get("execution_error"):
+            llm_failures += 1
+    if llm_failures > 0 and not has_sql_exec_error:
+        return "llm_api_error"
+    return "sql_execution_error"
 
 
 def _is_num(val: Any) -> bool:
@@ -247,10 +278,15 @@ class ConversationEngine:
                 return existing
 
             data_fp, metric_fp = compute_workspace_fingerprints(workspace)
+            turn_id = f"turn_{len(state.turns) + 1:03d}_{uuid.uuid4().hex[:6]}"
+            trace_id = new_trace_id()
+            fallback_parent_turn_id = state.turns[-1].turn_id if state.turns else None
             emit(
                 "context_loaded",
                 {
                     "conversation_id": conversation_id,
+                    "turn_id": turn_id,
+                    "trace_id": trace_id,
                     "turn_count": len(state.turns),
                     "active_topic": state.active_context.topic,
                 },
@@ -265,16 +301,115 @@ class ConversationEngine:
             is_stale = bool(stale_reasons)
             stale_warning = ("检测到" + "、".join(stale_reasons) + "，历史结果可能已失效。") if is_stale else None
 
-            # Stage 1: Follow-up Intent Routing.
+            # Stage 1: Follow-up Intent Routing (persist a failed TurnRecord on router error).
             router_client = client_factory(0.0)
-            route, router_usage = route_followup(
-                question.strip(),
-                state,
-                workspace,
-                router_client,
-                referenced_turn_id=referenced_turn_id,
-                max_context_tokens=self.max_context_tokens,
+            router_model = str(getattr(router_client, "model", "unknown"))
+            trace_writer = UnifiedTraceWriter(
+                output_root=workspace.traces_dir,
+                run_id=f"{turn_id}_{trace_id}",
+                task_id=turn_id,
+                model=router_model,
+                execution_backend="conversation_engine",
+                trace_id=trace_id,
+                workspace_id=workspace.workspace_id,
+                conversation_id=conversation_id,
+                turn_id=turn_id,
             )
+            trace_writer.emit(
+                event_type="context_loaded",
+                step=0,
+                status="info",
+                summary=f"Loaded conversation context ({len(state.turns)} prior turns).",
+                data={"turn_count": len(state.turns), "data_fp": data_fp, "metric_fp": metric_fp, "is_stale": is_stale},
+            )
+            try:
+                route, router_usage = route_followup(
+                    question.strip(),
+                    state,
+                    workspace,
+                    router_client,
+                    referenced_turn_id=referenced_turn_id,
+                    max_context_tokens=self.max_context_tokens,
+                )
+            except Exception as router_exc:
+                elapsed_ms = round((time.monotonic() - started) * 1000, 1)
+                err_text = str(router_exc)
+                trace_writer.emit(
+                    event_type="run_failed",
+                    step=1,
+                    status="error",
+                    summary="Intent routing failed.",
+                    data={"error_type": "ROUTER_ERROR", "error": err_text},
+                )
+                trace_writer.finalize(
+                    status="FAILED",
+                    final_answer={"answer": f"对话路由失败：{err_text}", "key_values": {}, "limitations": [err_text]},
+                )
+                failed_trace = TurnTrace(
+                    conversation_id=conversation_id,
+                    turn_id=turn_id,
+                    parent_turn_id=fallback_parent_turn_id,
+                    run_id=None,
+                    raw_question=question.strip(),
+                    referenced_turn_ids=[referenced_turn_id] if referenced_turn_id else [],
+                    intent_route={"intent": "NEW_TASK", "requires_execution": False, "standalone_question": question.strip()},
+                    context_diff={},
+                    standalone_question=question.strip(),
+                    requires_execution=False,
+                    execution_path="failed",
+                    decision="FAILED",
+                    result_source="failed",
+                    elapsed_ms=elapsed_ms,
+                    failure_category="router_error",
+                    error=err_text,
+                    trace_id=trace_id,
+                    receipt_id=None,
+                    trace_path=str(trace_writer.trace_path),
+                )
+                failed_turn = TurnRecord(
+                    turn_id=turn_id,
+                    parent_turn_id=fallback_parent_turn_id,
+                    conversation_id=conversation_id,
+                    workspace_id=workspace.workspace_id,
+                    created_at=_utc_now(),
+                    raw_question=question.strip(),
+                    standalone_question=question.strip(),
+                    referenced_turn_ids=[referenced_turn_id] if referenced_turn_id else [],
+                    intent_route=failed_trace.intent_route,
+                    context_before=state.active_context.to_dict(),
+                    context_after=state.active_context.to_dict(),
+                    context_diff={},
+                    execution_path="failed",
+                    run_id=None,
+                    decision="FAILED",
+                    answer={"answer": f"意图路由失败，未能执行分析：{err_text}", "key_values": {}, "limitations": [err_text]},
+                    result=None,
+                    receipt=None,
+                    receipt_markdown="",
+                    stale_warning=stale_warning,
+                    trace=failed_trace.to_dict(),
+                    client_turn_id=client_turn_id,
+                    trace_id=trace_id,
+                    receipt_id=None,
+                    candidates=[],
+                    route=None,
+                )
+                state.turns.append(failed_turn)
+                state.data_fingerprint = data_fp
+                state.metric_fingerprint = metric_fp
+                state.summary = update_conversation_summary(state)
+                self.store.save(workspace, state)
+                emit(
+                    "turn_completed",
+                    {
+                        "turn_id": turn_id,
+                        "trace_id": trace_id,
+                        "decision": "FAILED",
+                        "execution_path": "failed",
+                        "error": err_text,
+                    },
+                )
+                return failed_turn
 
             base_ctx, ref_turn = select_base_context(
                 state,
@@ -297,14 +432,19 @@ class ConversationEngine:
                 ref_turn,
                 is_stale=is_stale,
             )
-            emit(
-                "intent_routed",
-                {
-                    "intent": enforced_route.intent,
-                    "requires_execution": enforced_route.requires_execution,
-                    "execution_path": execution_path,
-                    "referenced_turn_ids": enforced_route.referenced_turn_ids,
-                },
+            route_payload = {
+                "intent": enforced_route.intent,
+                "requires_execution": enforced_route.requires_execution,
+                "execution_path": execution_path,
+                "referenced_turn_ids": enforced_route.referenced_turn_ids,
+            }
+            emit("intent_routed", route_payload)
+            trace_writer.emit(
+                event_type="intent_routed",
+                step=1,
+                status="info",
+                summary=f"Routed intent {enforced_route.intent} -> {execution_path}.",
+                data=route_payload,
             )
 
             # Stage 2: Context Resolution & Independent Question Rewrite.
@@ -317,15 +457,24 @@ class ConversationEngine:
             )
             emit("context_resolved", {"context_diff": context_diff, "active_context": next_ctx.compact_summary()})
             emit("question_rewritten", {"standalone_question": standalone_question})
+            trace_writer.emit(
+                event_type="context_resolved",
+                step=2,
+                status="info",
+                summary="Resolved business constraints and standalone question.",
+                data={"context_diff": context_diff, "standalone_question": standalone_question},
+            )
 
-            turn_id = f"turn_{len(state.turns) + 1:03d}_{uuid.uuid4().hex[:6]}"
-            parent_turn_id = ref_turn.turn_id if ref_turn is not None else (state.turns[-1].turn_id if state.turns else None)
+            parent_turn_id = ref_turn.turn_id if ref_turn is not None else fallback_parent_turn_id
             run_id: str | None = None
             decision: str | None = None
             answer: dict[str, Any] | None = None
             result: dict[str, Any] | None = None
             receipt: dict[str, Any] | None = None
+            receipt_id: str | None = None
             receipt_markdown = ""
+            candidates_summary: list[dict[str, Any]] = []
+            harness_route: dict[str, Any] | None = None
             clarification_question: str | None = None
             ambiguities: list[str] = list(enforced_route.ambiguities)
             result_source = execution_path
@@ -341,9 +490,23 @@ class ConversationEngine:
                 decision = "NEEDS_CLARIFICATION"
                 clarification_question = enforced_route.clarification_question
                 emit("clarification_requested", {"question": clarification_question, "ambiguities": ambiguities})
+                trace_writer.emit(
+                    event_type="clarification_requested",
+                    step=3,
+                    status="info",
+                    summary="Requested user clarification.",
+                    data={"question": clarification_question, "ambiguities": ambiguities},
+                )
 
             elif execution_path == "evidence_reuse" and ref_turn is not None:
                 emit("evidence_reuse", {"referenced_turn_id": ref_turn.turn_id, "intent": enforced_route.intent})
+                trace_writer.emit(
+                    event_type="evidence_reuse",
+                    step=3,
+                    status="success",
+                    summary=f"Reused verified evidence from {ref_turn.turn_id}.",
+                    data={"referenced_turn_id": ref_turn.turn_id, "intent": enforced_route.intent},
+                )
                 if enforced_route.intent == "VERIFY":
                     answer = _answer_verify_from_receipt(question.strip(), ref_turn, workspace, stale_warning)
                 else:
@@ -356,31 +519,72 @@ class ConversationEngine:
                     "truncated": False,
                 }
                 receipt = ref_turn.receipt
+                receipt_id = ref_turn.receipt_id or ((receipt or {}).get("receipt_id"))
                 receipt_markdown = ref_turn.receipt_markdown
+                candidates_summary = list(ref_turn.candidates or [])
+                harness_route = ref_turn.route
                 result_source = f"evidence_reuse:{ref_turn.turn_id}"
 
             else:
                 # Path 2 (recompute) or Path 3 (explain_verified) -> full deterministic Harness!
-                run_id = f"run_{uuid.uuid4().hex[:10]}"
+                run_id = new_run_id()
                 analysis_question = standalone_question
                 if execution_path == "explain_verified":
                     analysis_question = (
                         f"{standalone_question}（请查询数据库分解可验证的统计维度因素，如订单量、单均金额或类别分布；"
                         "只陈述数据支持的统计观察，不要编造因果结论。）"
                     )
-                emit("analysis_started", {"run_id": run_id, "standalone_question": analysis_question, "n_samples": n_samples})
+                emit(
+                    "analysis_started",
+                    {
+                        "run_id": run_id,
+                        "trace_id": trace_id,
+                        "standalone_question": analysis_question,
+                        "n_samples": n_samples,
+                    },
+                )
 
                 temp = 0.0 if n_samples == 1 else temperature
                 analysis_client = client_factory(temp)
-                analysis_out = analyze_question(
-                    workspace,
-                    analysis_client,
-                    analysis_question,
-                    n_samples=n_samples,
-                    threshold=threshold,
-                    timeout=timeout,
-                    on_event=on_event,
+                version_stamp = VersionStamp(
+                    code_git_sha=current_git_sha(),
+                    dataset_sha256=data_fp,
+                    metric_contract_sha256=metric_fp,
+                    model_id=str(getattr(analysis_client, "model", router_model)),
                 )
+                runtime = AgentRuntime(workspace_manager=self.manager)
+                contract = TaskContract(
+                    task_id=turn_id,
+                    workspace_id=workspace.workspace_id,
+                    question=analysis_question,
+                    execution_mode="voting_harness",
+                    profile="generic",
+                    n_samples=n_samples,
+                    vote_threshold=threshold,
+                    conversation_id=conversation_id,
+                    turn_id=turn_id,
+                    versions=version_stamp,
+                )
+                runtime_outcome = runtime.execute(
+                    contract,
+                    analysis_client,
+                    workspace=workspace,
+                    timeout=timeout,
+                    enable_l2_repair=True,
+                    on_event=on_event,
+                    run_id=run_id,
+                    trace_id=trace_id,
+                    write_trace=False,
+                )
+                analysis_out = runtime_outcome.raw_output
+                for trans in analysis_out.get("state_transitions") or []:
+                    trace_writer.emit(
+                        event_type="state_transition",
+                        step=3,
+                        status="info",
+                        summary=f"{trans.get('from_state')} -> {trans.get('to_state')} ({trans.get('trigger')})",
+                        data=trans,
+                    )
                 run_calls, run_pt, run_ct = _collect_run_tokens(analysis_out)
                 total_llm_calls += run_calls
                 total_prompt_tokens += run_pt
@@ -389,8 +593,33 @@ class ConversationEngine:
                 decision = analysis_out["delivery"]["decision"]
                 answer = analysis_out.get("answer")
                 receipt = analysis_out.get("receipt")
+                receipt_id = analysis_out.get("receipt_id") or ((receipt or {}).get("receipt_id"))
                 receipt_markdown = analysis_out.get("receipt_markdown", "")
+                candidates_summary = list(analysis_out.get("candidates_summary") or [])
+                harness_route = analysis_out.get("route")
                 result = (receipt or {}).get("result")
+
+                for cand in candidates_summary:
+                    trace_writer.emit(
+                        event_type="sample_completed",
+                        step=3,
+                        status="success" if cand.get("status") != "failed" else "error",
+                        summary=f"Sample {cand.get('sample')} finished with {cand.get('status')}.",
+                        data=cand,
+                    )
+                trace_writer.emit(
+                    event_type="receipt_issued",
+                    step=4,
+                    status="success" if decision == GREEN else "warning",
+                    summary=f"Issued audit receipt {receipt_id} ({decision}).",
+                    data={
+                        "receipt_id": receipt_id,
+                        "run_id": run_id,
+                        "decision": decision,
+                        "votes": (harness_route or {}).get("votes", 0),
+                        "total": (harness_route or {}).get("total", len(candidates_summary)),
+                    },
+                )
 
                 if execution_path == "explain_verified" and answer is not None:
                     caveat = "统计说明：以上因素分解基于数据库实算的统计分布与相关性，不构成因果关系证明。"
@@ -410,7 +639,7 @@ class ConversationEngine:
                 if repro.get("metric_ids"):
                     next_ctx.metric_ids = list(repro["metric_ids"])
                 next_ctx.decision = decision
-                next_ctx.receipt_ref = f"{turn_id}:receipt"
+                next_ctx.receipt_ref = receipt_id or f"{turn_id}:receipt"
 
                 if decision == GREEN and result and not result.get("truncated") and result.get("rows"):
                     next_ctx.last_sql = repro.get("sql")
@@ -426,10 +655,31 @@ class ConversationEngine:
                     next_ctx.result_ref = None
                     next_ctx.last_sql = None
                     if analysis_out["route"]["votes"] == 0:
-                        failure_category = "sql_execution_error"
+                        failure_category = _classify_zero_vote_failure(analysis_out.get("candidates") or [])
                         error_msg = ((receipt or {}).get("confidence") or {}).get("error")
 
             elapsed_ms = round((time.monotonic() - started) * 1000, 1)
+            trace_writer.emit(
+                event_type="turn_completed",
+                step=5,
+                status="success" if decision == GREEN else "info",
+                summary=f"Turn {turn_id} completed ({execution_path} / {decision}).",
+                data={
+                    "turn_id": turn_id,
+                    "run_id": run_id,
+                    "receipt_id": receipt_id,
+                    "decision": decision,
+                    "execution_path": execution_path,
+                    "elapsed_ms": elapsed_ms,
+                    "failure_category": failure_category,
+                },
+            )
+            trace_writer.finalize(
+                status=decision or "COMPLETED",
+                final_answer=answer or {"answer": clarification_question or "", "key_values": {}, "limitations": []},
+                receipt_id=receipt_id,
+                extra={"execution_path": execution_path, "analysis_run_id": run_id},
+            )
             trace = TurnTrace(
                 conversation_id=conversation_id,
                 turn_id=turn_id,
@@ -452,6 +702,9 @@ class ConversationEngine:
                 elapsed_ms=elapsed_ms,
                 failure_category=failure_category,
                 error=error_msg,
+                trace_id=trace_id,
+                receipt_id=receipt_id,
+                trace_path=str(trace_writer.trace_path),
             )
 
             turn = TurnRecord(
@@ -479,6 +732,10 @@ class ConversationEngine:
                 stale_warning=stale_warning,
                 trace=trace.to_dict(),
                 client_turn_id=client_turn_id,
+                trace_id=trace_id,
+                receipt_id=receipt_id,
+                candidates=candidates_summary,
+                route=harness_route,
             )
 
             # Update ConversationState with Evidence-Aware Context Policy:
@@ -501,5 +758,15 @@ class ConversationEngine:
             state.summary = update_conversation_summary(state)
             self.store.save(workspace, state)
 
-            emit("turn_completed", {"turn_id": turn_id, "decision": decision, "execution_path": execution_path})
+            emit(
+                "turn_completed",
+                {
+                    "turn_id": turn_id,
+                    "run_id": run_id,
+                    "trace_id": trace_id,
+                    "receipt_id": receipt_id,
+                    "decision": decision,
+                    "execution_path": execution_path,
+                },
+            )
             return turn

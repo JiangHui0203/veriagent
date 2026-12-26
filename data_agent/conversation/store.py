@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 import uuid
 from contextlib import contextmanager
@@ -11,9 +12,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 
+from ...core.storage import atomic_write_json, file_lock
 from ..trace.events import json_safe
 from ..workspace import Workspace, WorkspaceManager
 from .models import AnalysisContext, ConversationState, TurnRecord
+
+
+_CONV_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 
 
 def _utc_now() -> str:
@@ -81,7 +86,12 @@ class ConversationStore:
         return workspace.root_dir / "conversations"
 
     def _conv_path(self, workspace: Workspace, conversation_id: str) -> Path:
-        if Path(conversation_id).name != conversation_id or not conversation_id.strip():
+        if (
+            not isinstance(conversation_id, str)
+            or not _CONV_ID_RE.fullmatch(conversation_id)
+            or conversation_id in {".", ".."}
+            or Path(conversation_id).name != conversation_id
+        ):
             raise ValueError(f"Invalid conversation_id: {conversation_id!r}")
         return self._conversations_dir(workspace) / f"{conversation_id}.json"
 
@@ -117,14 +127,9 @@ class ConversationStore:
         if state.workspace_id != workspace.workspace_id:
             raise ValueError("Cross-workspace write rejected")
         path = self._conv_path(workspace, state.conversation_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        state.updated_at = _utc_now()
-        tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(
-            json.dumps(json_safe(state.to_dict()), ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
-        tmp.replace(path)
+        with file_lock(path):
+            state.updated_at = _utc_now()
+            atomic_write_json(path, json_safe(state.to_dict()), indent=2)
 
     def get(self, workspace: Workspace, conversation_id: str) -> ConversationState:
         path = self._conv_path(workspace, conversation_id)

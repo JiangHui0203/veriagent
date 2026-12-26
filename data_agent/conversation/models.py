@@ -230,6 +230,9 @@ class TurnTrace:
     elapsed_ms: float = 0.0
     failure_category: str | None = None
     error: str | None = None
+    trace_id: str | None = None
+    receipt_id: str | None = None
+    trace_path: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -263,6 +266,10 @@ class TurnRecord:
     stale_warning: str | None = None
     trace: dict[str, Any] = field(default_factory=dict)
     client_turn_id: str | None = None
+    trace_id: str | None = None
+    receipt_id: str | None = None
+    candidates: list[dict[str, Any]] = field(default_factory=list)
+    route: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

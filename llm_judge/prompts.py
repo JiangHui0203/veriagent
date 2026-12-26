@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 from typing import Any, Optional
 
-from .rubric import RUBRIC
+from .rubric import RUBRIC, RubricSpec
 
 # ---------------------------------------------------------------------------
 # System message (shared across both modes)
@@ -46,13 +46,33 @@ Evaluation principles:
 - Output your Chain-of-Thought reasoning first, then a JSON block.
 """
 
+
+def build_system_message(rubric_spec: Optional[RubricSpec] = None) -> str:
+    """Return the system prompt for a domain-specific or generic RubricSpec."""
+    if rubric_spec is None:
+        return JUDGE_SYSTEM_MESSAGE
+    return (
+        f"You are an expert evaluator for data-analysis AI agents that answer analytical "
+        f"questions using SQL on {rubric_spec.domain_description}. "
+        "Your job is to judge agent responses fairly and rigorously.\n\n"
+        "Evaluation principles:\n"
+        "- Always reason step-by-step BEFORE giving scores.\n"
+        "- Be strict about SQL grain errors, JOIN fanout, and time-field misuse.\n"
+        "- Be strict about hallucinated numbers that do not come from SQL results.\n"
+        "- Reward correct safe refusals for unanswerable questions.\n"
+        '- Do NOT be lenient just because the final number "looks reasonable".\n'
+        "- Output your Chain-of-Thought reasoning first, then a JSON block.\n"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Rubric anchor block (injected into both prompt types)
 # ---------------------------------------------------------------------------
 
-def _rubric_block() -> str:
+def _rubric_block(rubric_spec: Optional[RubricSpec] = None) -> str:
+    dims = rubric_spec.dimensions if rubric_spec is not None else RUBRIC
     lines = ["## Scoring Rubric\n"]
-    for dim in RUBRIC:
+    for dim in dims:
         lines.append(f"### {dim.display_name} ({dim.display_name_zh})")
         lines.append(dim.guidance)
         lines.append(dim.anchor_text())
@@ -75,11 +95,18 @@ def pointwise_messages(
     is_answerable: bool,
     gold_result_preview: Optional[str] = None,  # Optional: for calibration mode
     extra_context: Optional[dict] = None,
+    rubric_spec: Optional[RubricSpec] = None,
+    include_confidence: bool = False,
 ) -> list[dict[str, str]]:
     """Build messages list for a single Pointwise judge call."""
+    lang_hint = (
+        f" ({rubric_spec.question_language_hint})"
+        if rubric_spec is not None and rubric_spec.question_language_hint
+        else (" (Chinese)" if rubric_spec is None else "")
+    )
     payload_lines = [
         "## Task",
-        f"**User question** (Chinese): {question}",
+        f"**User question**{lang_hint}: {question}",
         f"**Is question answerable with available data?** {'Yes' if is_answerable else 'No'}",
         "",
         "## Agent Response to Evaluate",
@@ -114,27 +141,31 @@ def pointwise_messages(
             "",
         ]
 
+    schema_obj: dict[str, Any] = {
+        "analysis_reasoning": "<int 1-5>",
+        "sql_correctness": "<int 1-5>",
+        "conclusion_quality": "<int 1-5>",
+        "brief_verdict": "<one sentence>",
+    }
+    if include_confidence:
+        schema_obj["confidence"] = "<float 0.0-1.0 calibrated confidence in your pass/fail judgement>"
+
     payload_lines += [
-        _rubric_block(),
+        _rubric_block(rubric_spec),
         "## Your Task",
         "1. Write your step-by-step Chain-of-Thought reasoning, covering each of the "
         "   three rubric dimensions. Be specific: quote relevant SQL clauses or answer "
         "   text to support your judgement.",
         "2. After your reasoning, output a JSON block in this exact format:",
         "```json",
-        json.dumps({
-            "analysis_reasoning": "<int 1-5>",
-            "sql_correctness": "<int 1-5>",
-            "conclusion_quality": "<int 1-5>",
-            "brief_verdict": "<one sentence>",
-        }, ensure_ascii=False),
+        json.dumps(schema_obj, ensure_ascii=False),
         "```",
         "Replace the placeholder strings with actual integer scores (1–5) and your verdict.",
     ]
 
     user_content = "\n".join(payload_lines)
     return [
-        {"role": "system", "content": JUDGE_SYSTEM_MESSAGE},
+        {"role": "system", "content": build_system_message(rubric_spec)},
         {"role": "user", "content": user_content},
     ]
 
@@ -152,6 +183,7 @@ def pairwise_messages(
     gold_result_preview: Optional[str] = None,
     label_a: str = "A",
     label_b: str = "B",
+    rubric_spec: Optional[RubricSpec] = None,
 ) -> list[dict[str, str]]:
     """Build messages list for a single Pairwise judge call.
 
@@ -170,9 +202,14 @@ def pairwise_messages(
             lines += ["**Final answer**:", r["final_answer"].strip()]
         return lines
 
+    lang_hint = (
+        f" ({rubric_spec.question_language_hint})"
+        if rubric_spec is not None and rubric_spec.question_language_hint
+        else (" (Chinese)" if rubric_spec is None else "")
+    )
     payload_lines = [
         "## Task",
-        f"**User question** (Chinese): {question}",
+        f"**User question**{lang_hint}: {question}",
         f"**Is question answerable?** {'Yes' if is_answerable else 'No'}",
         "",
         "## Two Agent Responses to Compare",
@@ -190,7 +227,7 @@ def pairwise_messages(
         ]
 
     payload_lines += [
-        _rubric_block(),
+        _rubric_block(rubric_spec),
         "## Your Task",
         f"Compare Response {label_a} and Response {label_b} holistically across all three "
         "rubric dimensions.",
@@ -212,6 +249,6 @@ def pairwise_messages(
 
     user_content = "\n".join(payload_lines)
     return [
-        {"role": "system", "content": JUDGE_SYSTEM_MESSAGE},
+        {"role": "system", "content": build_system_message(rubric_spec)},
         {"role": "user", "content": user_content},
     ]

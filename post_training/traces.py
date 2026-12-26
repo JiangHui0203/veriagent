@@ -120,8 +120,12 @@ def _replay_matches(row, sql, reference, database):
 
 def _verified_period_sql(row, reference, database):
     """A correct SQL stage can precede the runtime's derived-metric alias rejection."""
+    sql_ok_legacy_or_v2 = (
+        (row["e2e_pass"] and row["failure_mode"] == "correct")
+        or (row.get("sql_pass") is True and row["failure_mode"] == "other_error")
+    )
     if (not reference or reference.get("template_family") != "period_comparison"
-            or not row["e2e_pass"] or row["failure_mode"] != "correct" or not row["is_answerable"]
+            or not sql_ok_legacy_or_v2 or not row["is_answerable"]
             or row["refusal_triggered"] or row.get("exec_ok") is not True or row.get("result_matched") is not True
             or row["agent_status"] != "FAILED" or row.get("agent_error_type") != "FINAL_ANSWER_MISMATCH"
             or row.get("agent_error") != "SQL columns must use the selected metric IDs as aliases"

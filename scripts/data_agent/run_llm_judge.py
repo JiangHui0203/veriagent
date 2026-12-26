@@ -42,7 +42,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 if __package__ in {None, ""}:
     sys.path.insert(0, str(ROOT.parent))
 
@@ -50,6 +50,7 @@ from veriagent.data_agent.llm.client import LLMClient, LLMConfig
 from veriagent.evaluation.benchmark_report import TraceWriter, load_trace
 from veriagent.evaluation.extended_catalog import load_extended_references
 from veriagent.llm_judge.agreement import AgreementEvaluator, load_gold_set
+from veriagent.llm_judge.calibration import compute_judge_calibration
 from veriagent.llm_judge.judge import (
     LLMJudge,
     PointwiseResult,
@@ -57,7 +58,11 @@ from veriagent.llm_judge.judge import (
     compute_position_bias_stats,
 )
 from veriagent.llm_judge.report import build_calibration_report
-from veriagent.llm_judge.rubric import RubricScore
+from veriagent.llm_judge.rubric import (
+    GENERIC_DATA_AGENT_RUBRIC_SPEC,
+    OLIST_RUBRIC_SPEC,
+    RubricScore,
+)
 from veriagent.scripts.data_agent.benchmark_runner import (
     load_model_configs,
     model_config_to_llm_config,
@@ -304,8 +309,11 @@ def run_pointwise_or_agreement(
     )
 
     ag_json_path = output_dir / "agreement_report.json"
+    cal_json_path = output_dir / "calibration_ece.json"
     md_path = output_dir / "calibration_report.md"
+    cal_summary = compute_judge_calibration(pw_results, gold_pass_map)
     _write_json(ag_json_path, ag_report.to_dict())
+    _write_json(cal_json_path, cal_summary)
     judge_name = judge.judge_model if judge else (pw_results[0].judge_model if pw_results else args.judge_model or "")
     build_calibration_report(
         ag_report,
@@ -313,12 +321,14 @@ def run_pointwise_or_agreement(
         md_path,
         judge_model=judge_name,
         model_judged=model_judged,
+        calibration_summary=cal_summary,
     )
 
     print(f"[Agreement] Evaluated={ag_report.evaluated}  "
           f"BinaryAcc={ag_report.binary_agreement:.1%}  "
           f"EM={ag_report.exact_match:.1%}  "
-          f"CohenKappa={ag_report.cohen_kappa:.4f} ({ag_report.kappa_interpretation})")
+          f"CohenKappa={ag_report.cohen_kappa:.4f} ({ag_report.kappa_interpretation})  "
+          f"ECE={cal_summary['ece']:.4f} Brier={cal_summary['brier_score']:.4f}")
     print(f"[Agreement] Report written to: {md_path}")
     return 0
 
@@ -435,6 +445,17 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--model-b", type=str, default=None, help="Logical name of Model B (pairwise)")
     parser.add_argument("--output-dir", type=Path, default=None, help="Output directory")
     parser.add_argument("--with-gold", action="store_true", help="Include gold reference results in judge prompt")
+    parser.add_argument(
+        "--rubric",
+        choices=["olist", "generic"],
+        default="olist",
+        help="Rubric profile: 'olist' (legacy Olist e-commerce) or 'generic' (domain-agnostic SQL workspace)",
+    )
+    parser.add_argument(
+        "--include-confidence",
+        action="store_true",
+        help="Request calibrated 0.0-1.0 verdict confidence from Judge for ECE/Brier analysis",
+    )
     parser.add_argument("--request-interval", type=float, default=0.3, help="Min seconds between judge API calls")
     parser.add_argument("--max-tokens", type=int, default=2048, help="Max tokens for judge response")
     parser.add_argument("--limit", type=int, default=0, help="Evaluate at most N samples (0 = all)")
@@ -451,10 +472,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     judge: Optional[LLMJudge] = None
     if not (args.mode == "agreement" and args.pointwise_jsonl is not None):
         client = _build_judge_client(args.model_config, args.judge_model)
+        rubric_spec = GENERIC_DATA_AGENT_RUBRIC_SPEC if args.rubric == "generic" else None
         judge = LLMJudge(
             client,
             max_tokens=args.max_tokens,
             request_interval=args.request_interval,
+            rubric_spec=rubric_spec,
+            include_confidence=args.include_confidence,
         )
 
     try:

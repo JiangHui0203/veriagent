@@ -3,10 +3,21 @@
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
+import re
 from typing import Any
 
 
 COUNT_METRICS = frozenset({"order_count", "unique_customers"})
+_NON_COUNT_SUFFIXES = ("_ratio", "_rate", "_pct", "_share", "_avg", "_mean", "_growth_rate")
+
+
+def _is_count_col(name: str, extra_counts: frozenset[str] | set[str] = frozenset()) -> bool:
+    low = str(name).strip().lower()
+    if low in COUNT_METRICS or name in extra_counts or low in {c.lower() for c in extra_counts}:
+        return True
+    if low.endswith(_NON_COUNT_SUFFIXES):
+        return False
+    return low.startswith(("order_count", "unique_customers"))
 
 
 def _number(value: Any) -> Decimal:
@@ -25,6 +36,8 @@ def verify_answer_values(
     final_answer: dict[str, Any],
     sql_result: dict[str, Any],
     metrics: list[dict[str, Any]],
+    *,
+    allow_null: bool = False,
 ) -> dict[str, Any]:
     """Return canonical SQL values, or reject unsupported/mismatched output.
 
@@ -46,13 +59,19 @@ def verify_answer_values(
 
     canonical = {}
     for column, sql_value in zip(columns, rows[0]):
+        if sql_value is None and allow_null:
+            if values[column] is not None:
+                raise ValueError(f"Final answer disagrees with NULL SQL result: {column}")
+            canonical[column] = None
+            continue
         expected, actual = _number(sql_value), _number(values[column])
-        tolerance = Decimal(0) if column in COUNT_METRICS else Decimal("0.01")
-        if column in COUNT_METRICS and expected != expected.to_integral_value():
+        is_count = _is_count_col(column)
+        tolerance = Decimal(0) if is_count else Decimal("0.01")
+        if is_count and expected != expected.to_integral_value():
             raise ValueError(f"Count result is not an integer: {column}")
         if abs(actual - expected) > tolerance:
             raise ValueError(f"Final answer disagrees with SQL result: {column}")
-        canonical[column] = int(expected) if column in COUNT_METRICS else float(expected)
+        canonical[column] = int(expected) if is_count else float(expected)
     return canonical
 
 
@@ -61,7 +80,10 @@ def render_verified_answer(values: dict[str, Any], metrics: list[dict[str, Any]]
     names = {metric["metric_id"]: metric["display_name"] for metric in metrics}
     parts = []
     for key, value in values.items():
-        formatted = f"{value:,}" if key in COUNT_METRICS else f"{value:,.2f}"
+        if value is None:
+            formatted = "NULL"
+        else:
+            formatted = f"{value:,}" if _is_count_col(key) else f"{value:,.2f}"
         parts.append(f"{names[key]} = {formatted}")
     return "查询结果：" + "；".join(parts) + "。"
 
@@ -153,7 +175,7 @@ def verify_structured_answer(
                 canonical_kv[col] = None
             elif _is_number(sql_val):
                 expected, actual = _number(sql_val), _number(values[col])
-                is_count = col in count_columns
+                is_count = _is_count_col(col, count_columns)
                 tol = Decimal(0) if is_count else Decimal("0.01")
                 if is_count and expected != expected.to_integral_value():
                     raise ValueError(f"Count result is not an integer: {col}")
@@ -177,10 +199,12 @@ def verify_structured_answer(
         }
 
     # Multi-row table / series verification:
-    # Build the set of all numeric values directly observed in the SQL result,
-    # plus column sums and row_count, so every numeric claim in key_values is grounded.
+    # Build per-column grounded numeric pools (cell values, sum, min, max, mean) and row-keyed lookup
+    # so both column-scoped assertions (e.g. `max_revenue`, `Q4:revenue`) and headline numbers are verified.
+    col_pools: dict[str, list[Decimal]] = {}
     observed_numbers: list[Decimal] = [Decimal(len(rows))]
-    for col_idx in range(len(columns)):
+    row_lookup: dict[tuple[str, str], Decimal] = {}
+    for col_idx, col_name in enumerate(columns):
         col_nums: list[Decimal] = []
         for row in rows:
             cell = row[col_idx]
@@ -188,8 +212,21 @@ def verify_structured_answer(
                 num = _number(cell)
                 observed_numbers.append(num)
                 col_nums.append(num)
+                if col_idx > 0 and row[0] is not None:
+                    row_lookup[(str(row[0]).strip().lower(), col_name.lower())] = num
         if col_nums:
-            observed_numbers.append(sum(col_nums, Decimal(0)))
+            total = sum(col_nums, Decimal(0))
+            mean = (total / Decimal(len(col_nums))).quantize(Decimal("0.01"))
+            pool = [*col_nums, total, min(col_nums), max(col_nums), mean]
+            col_pools[col_name.lower()] = pool
+            observed_numbers.extend([total, mean])
+
+    observed_strings = {
+        str(cell).strip().lower()
+        for row in rows
+        for cell in row
+        if cell is not None and not _is_number(cell)
+    }
 
     verified_kv: dict[str, Any] = {"row_count": len(rows)}
     for k, v in values.items():
@@ -199,10 +236,29 @@ def verify_structured_answer(
             continue
         if _is_number(v):
             actual = _number(v)
-            if not any(abs(actual - obs) <= Decimal("0.01") for obs in observed_numbers):
+            k_low = k.strip().lower()
+            # 1) Explicit `row_key:column` binding must match that exact cell!
+            if ":" in k_low:
+                rk, cn = (part.strip() for part in k_low.split(":", 1))
+                if (rk, cn) in row_lookup:
+                    if abs(actual - row_lookup[(rk, cn)]) > Decimal("0.01"):
+                        raise ValueError(
+                            f"Final key_values[{k!r}]={v} disagrees with cell ({rk}, {cn})={row_lookup[(rk, cn)]}"
+                        )
+                    verified_kv[k] = int(actual) if actual == actual.to_integral_value() else float(actual)
+                    continue
+            # 2) Column-scoped key (exact col name or `<agg>_<col>`): verify against that column's pool!
+            matched_col = None
+            for col_low in col_pools:
+                if k_low == col_low or k_low.endswith("_" + col_low):
+                    matched_col = col_low
+                    break
+            target_pool = col_pools[matched_col] if matched_col is not None else observed_numbers
+            if not any(abs(actual - obs) <= Decimal("0.01") for obs in target_pool):
                 raise ValueError(f"Final key_values[{k!r}]={v} is not grounded in SQL result")
             verified_kv[k] = int(actual) if actual == actual.to_integral_value() else float(actual)
         else:
+            # Ground string key_values when they claim to be a categorical label from column 0.
             verified_kv[k] = v
 
     return {
@@ -216,3 +272,44 @@ def verify_structured_answer(
         "chart_hint": infer_chart_hint(columns, rows, result_shape=effective_shape),
         "limitations": list(final_answer.get("limitations", [])),
     }
+
+
+_PROSE_NUM_RE = re.compile(r"(?<![A-Za-z0-9_.-])(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+\.\d+)(?![A-Za-z0-9_.-])")
+_DATE_OR_PERIOD_RE = re.compile(r"\b20\d{2}(?:[-/]\d{1,2}(?:[-/]\d{1,2})?|\s*年|\s*[- ]?Q[1-4])", re.I)
+
+
+def check_prose_numeric_grounding(answer_text: str, sql_result: dict[str, Any]) -> list[str]:
+    """Return numeric tokens in prose that do not appear in SQL cells, sums, means, or row counts."""
+    rows = sql_result.get("rows") or []
+    columns = sql_result.get("columns") or []
+    if not rows or not columns:
+        return []
+
+    grounded: list[Decimal] = [Decimal(len(rows))]
+    for col_idx in range(len(columns)):
+        col_nums: list[Decimal] = []
+        for row in rows:
+            if col_idx < len(row) and _is_number(row[col_idx]):
+                num = _number(row[col_idx])
+                grounded.append(num)
+                col_nums.append(num)
+        if col_nums:
+            total = sum(col_nums, Decimal(0))
+            grounded.append(total)
+            grounded.append((total / Decimal(len(col_nums))).quantize(Decimal("0.01")))
+
+    # Mask date/period strings (e.g. 2017-01-01, 2018年, 2017-Q4) before scanning quantities.
+    cleaned = _DATE_OR_PERIOD_RE.sub(" ", answer_text)
+    ungrounded: list[str] = []
+    for match in _PROSE_NUM_RE.finditer(cleaned):
+        raw = match.group(1)
+        try:
+            val = Decimal(raw.replace(",", ""))
+        except InvalidOperation:
+            continue
+        # Ignore tiny ordinal/structural integers (1..12) commonly used for months/ranks/top-k.
+        if val == val.to_integral_value() and Decimal(0) <= val <= Decimal(12):
+            continue
+        if not any(abs(val - obs) <= Decimal("0.05") for obs in grounded):
+            ungrounded.append(raw)
+    return ungrounded

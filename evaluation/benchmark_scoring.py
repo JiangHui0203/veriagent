@@ -21,9 +21,17 @@ Failure modes (mutually exclusive, in priority order):
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from math import comb
 from typing import Any, Optional
+
+from .core.numeric import (
+    COUNT_COLUMNS,
+    is_count_column,
+    numeric_equal,
+    results_match as result_matches_gold,
+    to_decimal as _to_decimal,
+)
 
 FAILURE_MODES = (
     "correct",
@@ -36,60 +44,9 @@ FAILURE_MODES = (
     "other_error",
 )
 
-COUNT_COLUMNS = frozenset({
-    "order_count", "unique_customers",
-    "order_count_2017", "order_count_2018", "order_count_h1", "order_count_h2",
-    "order_count_2018_01", "order_count_2018_02", "order_count_2018_03",
-    "order_count_q1", "order_count_q2", "order_count_mom_change",
-})
-
-
-# ---------------------------------------------------------------------------
-# Numeric comparison (tolerant for floats, strict for counts)
-# ---------------------------------------------------------------------------
-
-def _to_decimal(value: Any) -> Optional[Decimal]:
-    if value is None:
-        return None
-    try:
-        d = Decimal(str(value))
-        return d if d.is_finite() else None
-    except InvalidOperation:
-        return None
-
 
 def _numeric_match(got: Any, expected: Any, column: str) -> bool:
-    g, e = _to_decimal(got), _to_decimal(expected)
-    if g is None or e is None:
-        return False
-    tol = Decimal(0) if column in COUNT_COLUMNS else Decimal("0.02")
-    return abs(g - e) <= tol
-
-
-def result_matches_gold(
-    exec_result: dict,
-    gold_result: dict[str, str],
-) -> bool:
-    """Compare a one-row DuckDB result dict against gold_result strings."""
-    if not isinstance(exec_result, dict):
-        return False
-    # exec_result may be {col: value} or the raw ToolResult dict
-    if "columns" in exec_result and "rows" in exec_result:
-        rows = exec_result.get("rows", [])
-        cols = exec_result.get("columns", [])
-        if len(rows) != 1 or len(cols) != len(rows[0]):
-            return False
-        observed = dict(zip(cols, rows[0]))
-    else:
-        observed = exec_result
-
-    if set(str(k).lower() for k in observed) != set(str(k).lower() for k in gold_result):
-        return False
-    for col, gold_val in gold_result.items():
-        obs_val = observed.get(col) or observed.get(col.lower())
-        if not _numeric_match(obs_val, gold_val, col):
-            return False
-    return True
+    return numeric_equal(got, expected, column=column, abs_tol=Decimal("0.02"))
 
 
 # ---------------------------------------------------------------------------
@@ -177,9 +134,11 @@ def score_sample(
         semantic_violations=semantic_violations,
     )
 
+    strict_e2e_pass = (failure_mode == "correct") and (agent_status != "FAILED")
     if (tool_calls is not None or require_completion) and failure_mode == "correct" and agent_status == "FAILED":
         failure_mode = "other_error"
     e2e_pass = (failure_mode == "correct")
+    sql_pass = (matched is True) if is_answerable else None
 
     return {
         "task_id": task_id,
@@ -187,6 +146,8 @@ def score_sample(
         "refusal_triggered": refusal_triggered,
         "exec_ok": exec_ok,
         "result_matched": matched,
+        "sql_pass": sql_pass,
+        "strict_e2e_pass": strict_e2e_pass,
         "e2e_pass": e2e_pass,
         "failure_mode": failure_mode,
         **({"tool_calls": tool_calls} if tool_calls is not None else {}),

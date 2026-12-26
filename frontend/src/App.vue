@@ -219,22 +219,25 @@ function turnToAnalysisResponse(turn: TurnRecord): AnalysisResponse | null {
   if (!turn.receipt) return null;
   const conf = turn.receipt.confidence;
   const decision = (turn.decision as AnalysisResponse["delivery"]["decision"]) || "NEEDS_HUMAN_REVIEW";
+  const candidates =
+    (turn.candidates && turn.candidates.length > 0 ? turn.candidates : turn.receipt.candidates_summary) ?? [];
+  const route = turn.route ?? {
+    decision,
+    votes: conf.votes ?? 0,
+    total: conf.total ?? candidates.length,
+    threshold: 1,
+    winner: null,
+    top2: [],
+  };
   return {
     workspace_id: turn.workspace_id,
     question: turn.standalone_question || turn.raw_question,
-    route: {
-      decision,
-      votes: conf.votes ?? 0,
-      total: conf.total ?? 0,
-      threshold: 1,
-      winner: null,
-      top2: [],
-    },
+    route,
     delivery: { source: turn.execution_path, decision },
     answer: turn.answer,
     receipt: turn.receipt,
     receipt_markdown: turn.receipt_markdown || "",
-    candidates: [],
+    candidates,
     elapsed_ms: typeof turn.trace?.elapsed_ms === "number" ? turn.trace.elapsed_ms : undefined,
     created_at: turn.created_at,
   };

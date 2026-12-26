@@ -15,12 +15,12 @@ from .benchmark_scoring import aggregate_by_category, aggregate_by_difficulty, a
 # ---------------------------------------------------------------------------
 
 class TraceWriter:
-    """Append one JSONL record per sample to a trace file."""
+    """Write JSONL sample records to a trace file (append by default; pass append=False to overwrite)."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, append: bool = True) -> None:
         self._path = Path(path)
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        self._fh = self._path.open("a", encoding="utf-8")
+        self._fh = self._path.open("a" if append else "w", encoding="utf-8")
 
     def write(self, record: dict[str, Any]) -> None:
         self._fh.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -181,8 +181,27 @@ def build_markdown_report(
         lines.append(row)
     lines.append("")
 
+    # ---- Multi-run Pass@k / Maj@k breakdown ----
+    has_sampling = any(res.get("overall", {}).get("sampling_at_k") for _, res in ranked)
+    if has_sampling:
+        lines += [
+            "## 多轮采样稳定性（Pass@k / Maj@k）",
+            "",
+            "| 模型 | k | 纳入题数 | Pass@k | Maj@k |",
+            "|------|---|---------|--------|-------|",
+        ]
+        for model_name, res in ranked:
+            sampling = res.get("overall", {}).get("sampling_at_k") or {}
+            for k, row in sorted(sampling.items(), key=lambda kv: int(kv[0])):
+                lines.append(
+                    f"| {model_name} | {k} | {row.get('task_count', '?')} "
+                    f"| {_pct(row.get('pass_at_k'))} | {_pct(row.get('maj_at_k'))} |"
+                )
+        lines.append("")
+
     # ---- Per-model detailed tables ----
     for model_name, res in ranked:
+        ts_stats = res.get("token_stats", {}) or {}
         lines += [
             f"## 模型详情：{model_name}",
             "",
@@ -196,11 +215,18 @@ def build_markdown_report(
             f"- **SQL报错率**: {_pct(res.get('overall', {}).get('sql_error_rate'))}",
             f"- **拒答精确率**: {_pct(res.get('overall', {}).get('safe_refusal_precision'))}",
             f"- **拒答召回率**: {_pct(res.get('overall', {}).get('safe_refusal_recall'))}",
-            f"- **总Token消耗(prompt)**: {res.get('token_stats', {}).get('total_prompt_tokens', 'N/A')}",
-            f"- **总Token消耗(completion)**: {res.get('token_stats', {}).get('total_completion_tokens', 'N/A')}",
-            f"- **平均耗时**: {res.get('token_stats', {}).get('avg_latency_ms', 'N/A')} ms",
-            "",
+            f"- **总Token消耗(prompt)**: {ts_stats.get('total_prompt_tokens', 'N/A')}",
+            f"- **总Token消耗(completion)**: {ts_stats.get('total_completion_tokens', 'N/A')}",
+            f"- **平均耗时**: {ts_stats.get('avg_latency_ms', 'N/A')} ms",
         ]
+        if ts_stats.get("p95_latency_ms") is not None:
+            lines.append(f"- **P95 耗时**: {ts_stats['p95_latency_ms']} ms")
+        if ts_stats.get("total_cost_usd") is not None:
+            cost_str = f"${ts_stats['total_cost_usd']:.6f}"
+            if ts_stats.get("cost_per_pass_usd") is not None:
+                cost_str += f"（单次通过成本 ${ts_stats['cost_per_pass_usd']:.6f}）"
+            lines.append(f"- **估算总费用 (USD)**: {cost_str}")
+        lines.append("")
 
     # ---- Footer ----
     lines += [

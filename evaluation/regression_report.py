@@ -40,6 +40,12 @@ from .benchmark_scoring import (
     aggregate_by_difficulty,
     aggregate_scores,
 )
+from .core.stats import (
+    exact_mcnemar_p_value,
+    holm_bonferroni,
+    paired_cluster_bootstrap,
+    percentile as _percentile,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -163,13 +169,17 @@ class RegressionComparison:
     common_opt_pass_rate: Optional[float] = None
     net_fix_gain: int = 0
     failure_transition_counts: dict[str, int] = field(default_factory=dict)
+    holm_p_value: Optional[float] = None
+    bootstrap_ci: Optional[dict[str, Any]] = None
 
     @property
     def mcnemar(self) -> dict[str, Any]:
         fixed, regressed = len(self.fixed), len(self.regressed)
         alpha = 0.05
         p_value = exact_mcnemar_p_value(fixed, regressed) if self.common_task_count else None
+        holm_p = self.holm_p_value if self.holm_p_value is not None else p_value
         significant = p_value < alpha if p_value is not None else None
+        holm_significant = holm_p < alpha if holm_p is not None else None
         if p_value is None:
             conclusion = "无配对样本，无法检验"
         elif significant:
@@ -186,12 +196,14 @@ class RegressionComparison:
             "regressed": regressed,
             "alpha": alpha,
             "p_value": p_value,
+            "holm_p_value": holm_p,
             "significant": significant,
+            "holm_significant": holm_significant,
             "conclusion": conclusion,
         }
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload = {
             "baseline_metrics": self.baseline_metrics.to_dict(),
             "optimized_metrics": self.optimized_metrics.to_dict(),
             "metric_deltas": [d.to_dict() for d in self.metric_deltas],
@@ -214,6 +226,9 @@ class RegressionComparison:
             "regressed": [s.to_dict() for s in self.regressed],
             "persistent_fail": [s.to_dict() for s in self.persistent_fail],
         }
+        if self.bootstrap_ci is not None:
+            payload["bootstrap_ci"] = self.bootstrap_ci
+        return payload
 
 
 # ---------------------------------------------------------------------------
@@ -338,19 +353,6 @@ def _load_samples_from_dir(model_dir: Path, model_hint: Optional[str] = None) ->
             samples.append(item)
 
     return samples, summary
-
-
-def _percentile(values: list[float], pct: float) -> float:
-    if not values:
-        return 0.0
-    ordered = sorted(values)
-    if len(ordered) == 1:
-        return ordered[0]
-    rank = (pct / 100.0) * (len(ordered) - 1)
-    low = int(math.floor(rank))
-    high = min(low + 1, len(ordered) - 1)
-    frac = rank - low
-    return ordered[low] + (ordered[high] - ordered[low]) * frac
 
 
 def _compute_run_metrics(
@@ -513,19 +515,43 @@ def _make_delta(
     )
 
 
-def exact_mcnemar_p_value(fixed: int, regressed: int) -> float:
-    """Two-sided conditional binomial test on the discordant matched pairs."""
-    if min(fixed, regressed) < 0:
-        raise ValueError("McNemar counts must be non-negative")
-    if abs(fixed - regressed) <= 1:
-        return 1.0
-    n = fixed + regressed
-    # Sum the smaller tail using integer binomial coefficients until the final division.
-    coefficient = tail = 1
-    for i in range(1, min(fixed, regressed) + 1):
-        coefficient = coefficient * (n - i + 1) // i
-        tail += coefficient
-    return (2 * tail) / (1 << n)
+def apply_holm_bonferroni(
+    comparisons: list[RegressionComparison],
+) -> list[RegressionComparison]:
+    """Compute step-down Holm-Bonferroni adjusted McNemar p-values across comparisons."""
+    raw_p_values = [c.mcnemar["p_value"] for c in comparisons]
+    adjusted = holm_bonferroni(raw_p_values)
+    for comp, adj_p in zip(comparisons, adjusted):
+        comp.holm_p_value = adj_p
+    return comparisons
+
+
+def evaluate_regression_gate(
+    comparisons: list[RegressionComparison],
+    *,
+    max_regressed: int = 0,
+    min_net_gain: Optional[int] = None,
+    max_e2e_drop: float = 0.0,
+) -> tuple[bool, list[str]]:
+    """Evaluate deterministic CI regression gates over one or more comparisons."""
+    violations: list[str] = []
+    for comp in comparisons:
+        model = comp.optimized_metrics.model
+        if len(comp.regressed) > max_regressed:
+            violations.append(
+                f"{model}: regressed={len(comp.regressed)} exceeds max_regressed={max_regressed}"
+            )
+        if min_net_gain is not None and comp.net_fix_gain < min_net_gain:
+            violations.append(
+                f"{model}: net_fix_gain={comp.net_fix_gain:+d} below min_net_gain={min_net_gain:+d}"
+            )
+        e2e_delta = comp.optimized_metrics.e2e_pass_rate - comp.baseline_metrics.e2e_pass_rate
+        if e2e_delta < -abs(max_e2e_drop) - 1e-9:
+            violations.append(
+                f"{model}: e2e_pass_rate dropped by {e2e_delta * 100:+.2f}pp "
+                f"(allowed drop <= {abs(max_e2e_drop) * 100:.2f}pp)"
+            )
+    return (len(violations) == 0), violations
 
 
 def _index_samples(samples: list[dict], by_run_id: bool) -> dict[tuple[str, str], dict]:
@@ -762,6 +788,17 @@ def compare_runs(
         if common_n else None
     )
 
+    bootstrap_ci: Optional[dict[str, Any]] = None
+    if common_n >= 2:
+        by_task_diffs: dict[str, list[float]] = {}
+        for tid, match_key in common_keys:
+            b_ok = 1.0 if base_map[(tid, match_key)].get("e2e_pass") else 0.0
+            o_ok = 1.0 if opt_map[(tid, match_key)].get("e2e_pass") else 0.0
+            by_task_diffs.setdefault(tid, []).append(o_ok - b_ok)
+        task_effects = {tid: sum(vals) / len(vals) for tid, vals in by_task_diffs.items()}
+        if len(task_effects) >= 2:
+            bootstrap_ci = paired_cluster_bootstrap(task_effects, iterations=2000, seed=20261106)
+
     return RegressionComparison(
         baseline_metrics=bm,
         optimized_metrics=om,
@@ -780,6 +817,7 @@ def compare_runs(
         common_opt_pass_rate=common_opt_pass,
         net_fix_gain=len(fixed) - len(regressed),
         failure_transition_counts=dict(fm_transitions.most_common()),
+        bootstrap_ci=bootstrap_ci,
     )
 
 
@@ -1018,14 +1056,29 @@ def render_comparison_section(
 
     test = comp.mcnemar
     p_text = str(test["p_value"]) if test["p_value"] is not None else "N/A"
+    holm_text = (
+        f"，Holm-Bonferroni 校正 p = {test['holm_p_value']:.4g}"
+        if test.get("holm_p_value") is not None and test["holm_p_value"] != test["p_value"]
+        else ""
+    )
     lines += [
         f"**McNemar 配对检验**（双侧精确二项，α = {test['alpha']}）",
         "",
         f"{test['task_count']} 道题共 {test['paired_count']} 对样本，"
         f"Fixed = {test['fixed']}，Regressed = {test['regressed']}，"
-        f"p = {p_text}，**{test['conclusion']}**。",
+        f"p = {p_text}{holm_text}，**{test['conclusion']}**。",
         "",
     ]
+    if comp.bootstrap_ci and comp.bootstrap_ci.get("ci95") is not None:
+        ci_low, ci_high = comp.bootstrap_ci["ci95"]
+        diff_pp = comp.bootstrap_ci["difference_percentage_points"]
+        lines += [
+            f"**任务簇配对 Bootstrap 95% CI**（{comp.bootstrap_ci['cluster_count']} 簇，"
+            f"{comp.bootstrap_ci['iterations']} 次重采样）："
+            f"Δ E2E = {diff_pp:+.2f} pp，95% CI = [{ci_low * 100:+.2f} pp, {ci_high * 100:+.2f} pp] "
+            f"（`{comp.bootstrap_ci['interpretation']}`）。",
+            "",
+        ]
     if test["task_count"] < test["paired_count"]:
         lines += ["同题多轮结果可能相关。上述样本级 p 值以各配对相互独立为前提。", ""]
 
@@ -1169,24 +1222,33 @@ def build_regression_markdown(
         "",
     ]
 
+    apply_holm_bonferroni(comparisons)
+
     if len(comparisons) > 1:
         lines += [
             "## 多模型汇总概览（Multi-Model Overview）",
             "",
-            "| 模型 | E2E 通过率 (Base -> Opt) | Δ E2E | SQL 报错率 (Base -> Opt) | 拒答准确率 (Base -> Opt) | Fixed / Regressed / 净收益 |",
-            "|------|--------------------------|-------|--------------------------|--------------------------|----------------------------|",
+            "| 模型 | E2E 通过率 (Base -> Opt) | Δ E2E | SQL 报错率 (Base -> Opt) | 拒答准确率 (Base -> Opt) | Fixed / Regressed / 净收益 | McNemar p (Holm) |",
+            "|------|--------------------------|-------|--------------------------|--------------------------|----------------------------|------------------|",
         ]
         for comp in comparisons:
             bm = comp.baseline_metrics
             om = comp.optimized_metrics
             e2e_d = om.e2e_pass_rate - bm.e2e_pass_rate
+            mc = comp.mcnemar
+            p_cell = (
+                f"{mc['p_value']:.4g} ({mc['holm_p_value']:.4g})"
+                if mc["p_value"] is not None and mc.get("holm_p_value") is not None
+                else "N/A"
+            )
             lines.append(
                 f"| `{om.model}` "
                 f"| {_fmt_pct(bm.e2e_pass_rate)} -> {_fmt_pct(om.e2e_pass_rate)} "
                 f"| {_fmt_pp(e2e_d)} "
                 f"| {_fmt_pct(bm.sql_error_rate)} -> {_fmt_pct(om.sql_error_rate)} "
                 f"| {_fmt_pct(bm.safe_refusal_accuracy)} -> {_fmt_pct(om.safe_refusal_accuracy)} "
-                f"| **+{len(comp.fixed)}** / **-{len(comp.regressed)}** / **{comp.net_fix_gain:+d}** |"
+                f"| **+{len(comp.fixed)}** / **-{len(comp.regressed)}** / **{comp.net_fix_gain:+d}** "
+                f"| {p_cell} |"
             )
         lines.append("")
 
@@ -1232,6 +1294,7 @@ def write_regression_json(
     output_path: Path,
 ) -> None:
     """Serialize structured regression comparison results to JSON."""
+    apply_holm_bonferroni(comparisons)
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     payload: Any = (

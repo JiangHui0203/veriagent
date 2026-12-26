@@ -10,7 +10,7 @@ from veriagent.data_agent import DataAgentRunner, registry
 from veriagent.data_agent.trace import load_trace
 
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 TRACE_ROOT = REPO_ROOT / "results" / "data_agent" / "mock_traces"
 
 

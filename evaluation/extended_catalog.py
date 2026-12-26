@@ -17,7 +17,9 @@ from typing import Optional
 
 import duckdb
 
+from ..core.hashing import file_sha256, text_sha256
 from ..data_agent.db import read_only_connection, resolve_database_path
+from .core.manifest import catalog_identity_sha256, verify_catalog_manifest
 from .extended_tasks import EXTENDED_TASKS, VERSION, ExtendedTask, validate_extended_tasks
 
 
@@ -26,19 +28,15 @@ from .extended_tasks import EXTENDED_TASKS, VERSION, ExtendedTask, validate_exte
 # ---------------------------------------------------------------------------
 
 def _sha256_str(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return text_sha256(text)
 
 
 def _sha256_file(path: Path) -> str:
-    hasher = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-            hasher.update(chunk)
-    return hasher.hexdigest()
+    return file_sha256(path)
 
 
 def _sha256_obj(obj) -> str:
-    return _sha256_str(json.dumps(obj, sort_keys=True, ensure_ascii=False))
+    return catalog_identity_sha256(obj)
 
 
 def _write_json(path: Path, payload) -> None:
@@ -187,23 +185,8 @@ def load_extended_tasks(
 ) -> tuple[dict, list[dict]]:
     """Load runtime tasks (question only) after integrity verification."""
     catalog = Path(catalog)
-    manifest = json.loads((catalog / "manifest.json").read_text(encoding="utf-8"))
-    if manifest.get("status") != "VALIDATED":
-        raise ValueError("Catalog has not been validated; re-run build_extended_catalog.")
-
-    # File integrity checks
-    tasks_sha = _sha256_file(catalog / "tasks.jsonl")
-    refs_sha = _sha256_file(catalog / "references.json")
-    if tasks_sha != manifest["tasks_sha256"]:
-        raise ValueError("tasks.jsonl has changed since catalog was frozen.")
-    if refs_sha != manifest["references_sha256"]:
-        raise ValueError("references.json has changed since catalog was frozen.")
-
-    # Optional DB integrity check
-    if verify_db and database is not None:
-        db_sha = _sha256_file(resolve_database_path(database))
-        if db_sha != manifest["database_sha256"]:
-            raise ValueError("Database has changed since catalog was frozen.")
+    resolved_db = resolve_database_path(database) if (verify_db and database is not None) else None
+    manifest = verify_catalog_manifest(catalog, database=resolved_db, verify_db=verify_db)
 
     tasks = [
         json.loads(line)

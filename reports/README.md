@@ -12,3 +12,4 @@
 | Post-training v2 配对 | [Base→SFT](post_training_v2_base_to_sft.md) · [SFT→DPO](post_training_v2_sft_to_dpo.md) · [Base→DPO](post_training_v2_base_to_dpo.md) | Base→SFT-v2 净增 16 题（Holm `p=0.0046`）；SFT-v2→DPO-v2 净降 3 题（`p=0.6072`） |
 | Harness v3 离线回执 | [harness_v3_offline_receipt_preview.md](harness_v3_offline_receipt_preview.md) | SFT-v2 冻结 88 题 `sqlglot` AST 解析成功 72/73（98.63%），含 5 份带中间基数的审核回执样例 |
 | Harness v3 历史回放 | [harness_v3_historical_n1_evaluation.md](harness_v3_historical_n1_evaluation.md) | `n=1` 绿/黄/红 54/25/9；25 道黄灯（28.41%）离线升级 DeepSeek-v2 达 **59/88（67.05%，`p=6.10e-5`）** |
+| v1 vs v2 双口径对账 | [catalog_v1_vs_v2_reconciliation.md](catalog_v1_vs_v2_reconciliation.md) | 修正 11 道 `TW*` 午夜截断后重评 5 组历史 Trace：DeepSeek-v2 `85.2% → 89.8%`，Qwen3 SFT-v2 `50.0% → 53.4%`，排序结论 100% 不变 |

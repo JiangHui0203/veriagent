@@ -85,6 +85,25 @@ def _col_ref_to_index(cell_ref: str) -> int:
     return idx - 1
 
 
+MAX_XLSX_UNCOMPRESSED_BYTES = 250 * 1024 * 1024  # 250 MB decompressed ZIP-bomb ceiling
+
+
+def _read_zip_member_bounded(zf: zipfile.ZipFile, name: str, remaining: list[int]) -> bytes:
+    chunks: list[bytes] = []
+    with zf.open(name, "r") as stream:
+        while True:
+            chunk = stream.read(1024 * 1024)
+            if not chunk:
+                break
+            remaining[0] -= len(chunk)
+            if remaining[0] < 0:
+                raise ValueError(
+                    f"XLSX archive exceeds decompressed size limit ({MAX_XLSX_UNCOMPRESSED_BYTES} bytes)"
+                )
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def _read_xlsx_sheets_stdlib(path: Path) -> list[tuple[str, list[list[Any]]]]:
     """Pure-Python fallback reader for .xlsx workbooks (no openpyxl required)."""
     ns = {"main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
@@ -92,23 +111,31 @@ def _read_xlsx_sheets_stdlib(path: Path) -> list[tuple[str, list[list[Any]]]]:
     sheets: list[tuple[str, list[list[Any]]]] = []
 
     with zipfile.ZipFile(path, "r") as zf:
+        declared_total = sum(info.file_size for info in zf.infolist())
+        if declared_total > MAX_XLSX_UNCOMPRESSED_BYTES:
+            raise ValueError(
+                f"XLSX archive declares {declared_total} uncompressed bytes, "
+                f"exceeding limit ({MAX_XLSX_UNCOMPRESSED_BYTES} bytes)"
+            )
+        remaining = [MAX_XLSX_UNCOMPRESSED_BYTES]
+
         shared_strings: list[str] = []
         if "xl/sharedStrings.xml" in zf.namelist():
-            root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            root = ET.fromstring(_read_zip_member_bounded(zf, "xl/sharedStrings.xml", remaining))
             for si in root.findall("main:si", ns):
                 parts = [t.text or "" for t in si.findall(".//main:t", ns)]
                 shared_strings.append("".join(parts))
 
         rels_map: dict[str, str] = {}
         if "xl/_rels/workbook.xml.rels" in zf.namelist():
-            rels_root = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+            rels_root = ET.fromstring(_read_zip_member_bounded(zf, "xl/_rels/workbook.xml.rels", remaining))
             for rel in rels_root:
                 rid = rel.attrib.get("Id")
                 target = rel.attrib.get("Target", "").lstrip("/")
                 if rid and target:
                     rels_map[rid] = target if target.startswith("xl/") else f"xl/{target}"
 
-        wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
+        wb_root = ET.fromstring(_read_zip_member_bounded(zf, "xl/workbook.xml", remaining))
         sheet_elems = wb_root.findall(".//main:sheets/main:sheet", ns)
         for idx, elem in enumerate(sheet_elems, start=1):
             sheet_name = elem.attrib.get("name", f"sheet_{idx}")
@@ -116,7 +143,7 @@ def _read_xlsx_sheets_stdlib(path: Path) -> list[tuple[str, list[list[Any]]]]:
             target = rels_map.get(rid, f"xl/worksheets/sheet{idx}.xml")
             if target not in zf.namelist():
                 continue
-            ws_root = ET.fromstring(zf.read(target))
+            ws_root = ET.fromstring(_read_zip_member_bounded(zf, target, remaining))
             rows: list[list[Any]] = []
             for row_elem in ws_root.findall(".//main:sheetData/main:row", ns):
                 row_map: dict[int, Any] = {}

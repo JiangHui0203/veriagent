@@ -3,30 +3,48 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+import hmac
 import json
+import os
 import queue
 import tempfile
-import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from ..core.contracts import TaskContract
+from ..core.ids import new_task_id
+from ..core.sql_sandbox import execute_readonly_query
+from ..core.storage import atomic_write_json, file_lock
 from ..data_agent.conversation import ConversationEngine, ConversationStore
-from ..data_agent.db import ALLOWED_TABLES, PROJECT_DIR, read_only_connection, validate_table_name
-from ..data_agent.harness.generic_runtime import analyze_question
+from ..data_agent.db import ALLOWED_TABLES, PROJECT_DIR, validate_table_name
 from ..data_agent.llm.client import LLMClient, LLMConfig
+from ..data_agent.runtime.engine import AgentRuntime
 from ..data_agent.trace.events import json_safe
 from ..data_agent.workspace import SUPPORTED_EXTENSIONS, Workspace, WorkspaceManager, sanitize_identifier
 
 
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB per file for local research workbench
+MAX_TOTAL_UPLOAD_BYTES = 200 * 1024 * 1024  # 200 MB combined upload cap per request
+UPLOAD_CHUNK_BYTES = 1024 * 1024  # 1 MB streaming read chunks
+DEFAULT_LOCAL_CORS_ORIGINS = [
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "http://127.0.0.1:8088",
+    "http://localhost:8088",
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+]
+DEFAULT_LOCAL_CORS_REGEX = r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$"
 
 
 class MetricUpsertRequest(BaseModel):
@@ -88,18 +106,43 @@ def _load_history(ws: Workspace, manager: WorkspaceManager) -> list[dict[str, An
 
 def _append_history(ws: Workspace, manager: WorkspaceManager, record: dict[str, Any]) -> None:
     path = _history_path(ws, manager)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    items = _load_history(ws, manager)
-    items.insert(0, record)
-    items = items[:50]
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(json_safe(items), ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    with file_lock(path):
+        items = _load_history(ws, manager)
+        items.insert(0, record)
+        items = items[:50]
+        atomic_write_json(path, json_safe(items), indent=2)
 
 
 def _format_sse(event: str, data: dict[str, Any]) -> str:
     payload = json.dumps(json_safe(data), ensure_ascii=False)
     return f"event: {event}\ndata: {payload}\n\n"
+
+
+async def _sse_stream_generator(
+    request: Request,
+    event_queue: queue.Queue[tuple[str, dict[str, Any]] | None],
+    *,
+    poll_timeout: float = 1.0,
+):
+    """Yield SSE events while polling client disconnect every `poll_timeout` seconds."""
+    loop = asyncio.get_running_loop()
+
+    def _next_item() -> tuple[bool, tuple[str, dict[str, Any]] | None]:
+        try:
+            return True, event_queue.get(timeout=poll_timeout)
+        except queue.Empty:
+            return False, None
+
+    while True:
+        if await request.is_disconnected():
+            break
+        has_item, item = await loop.run_in_executor(None, _next_item)
+        if not has_item:
+            continue
+        if item is None:
+            break
+        ev_name, payload = item
+        yield _format_sse(ev_name, payload)
 
 
 def create_app(
@@ -108,24 +151,65 @@ def create_app(
     olist_database_path: Path | None = None,
     llm_client_factory: Callable[[float], Any] | None = None,
     frontend_dist_dir: Path | None = None,
+    cors_origins: list[str] | None = None,
+    api_token: str | None = None,
+    max_sse_workers: int = 8,
 ) -> FastAPI:
     manager = WorkspaceManager(root_dir=workspaces_dir, olist_database_path=olist_database_path)
     conv_store = ConversationStore(manager)
     conv_engine = ConversationEngine(manager, conv_store)
+    runtime = AgentRuntime(workspace_manager=manager)
     client_factory = llm_client_factory or _default_client_factory
+    sse_pool = ThreadPoolExecutor(max_workers=max(1, max_sse_workers), thread_name_prefix="veriagent-sse")
+
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI):
+        try:
+            yield
+        finally:
+            sse_pool.shutdown(wait=False, cancel_futures=True)
 
     app = FastAPI(
         title="VeriAgent Studio API",
         description="Verifiable Data Agent Workbench for Heterogeneous Data Sources",
         version="0.2.0",
+        lifespan=_lifespan,
     )
+
+    if cors_origins is not None:
+        resolved_origins = [origin.strip() for origin in cors_origins if origin.strip()]
+        origin_regex = None
+    else:
+        env_origins = os.environ.get("VERIAGENT_CORS_ORIGINS", "").strip()
+        if env_origins:
+            resolved_origins = [o.strip() for o in env_origins.split(",") if o.strip()]
+            origin_regex = None
+        else:
+            resolved_origins = list(DEFAULT_LOCAL_CORS_ORIGINS)
+            origin_regex = DEFAULT_LOCAL_CORS_REGEX
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=resolved_origins,
+        allow_origin_regex=origin_regex,
         allow_credentials=False,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-API-Key"],
     )
+
+    configured_token = (
+        api_token if api_token is not None else os.environ.get("VERIAGENT_API_TOKEN", "")
+    ).strip()
+    if configured_token:
+        @app.middleware("http")
+        async def _verify_api_token(request: Request, call_next):
+            if request.method != "OPTIONS" and request.url.path.startswith("/api/") and request.url.path != "/api/health":
+                auth = request.headers.get("authorization", "")
+                bearer = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+                supplied = bearer or request.headers.get("x-api-key", "").strip()
+                if not supplied or not hmac.compare_digest(supplied, configured_token):
+                    return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+            return await call_next(request)
 
     def _get_workspace(workspace_id: str) -> Workspace:
         try:
@@ -183,19 +267,39 @@ def create_app(
         )
         with tempfile.TemporaryDirectory(prefix="veriagent_upload_") as tmp_dir:
             saved_paths: list[Path] = []
-            for upload in files:
+            total_bytes = 0
+            for idx, upload in enumerate(files, start=1):
                 fname = Path(upload.filename or "data.csv").name
+                if not fname or fname in {".", ".."}:
+                    raise HTTPException(status_code=400, detail="Invalid upload filename")
                 ext = Path(fname).suffix.lower()
                 if ext not in SUPPORTED_EXTENSIONS:
                     raise HTTPException(
                         status_code=400,
                         detail=f"Unsupported file {fname!r}. Supported: {sorted(SUPPORTED_EXTENSIONS)}",
                     )
-                content = await upload.read()
-                if len(content) > MAX_UPLOAD_BYTES:
-                    raise HTTPException(status_code=413, detail=f"File {fname!r} exceeds 100MB limit")
                 dest = Path(tmp_dir) / fname
-                dest.write_bytes(content)
+                if dest.exists():
+                    dest = Path(tmp_dir) / f"{Path(fname).stem}_{idx}{ext}"
+                file_bytes = 0
+                with dest.open("wb") as handle:
+                    while True:
+                        chunk = await upload.read(UPLOAD_CHUNK_BYTES)
+                        if not chunk:
+                            break
+                        file_bytes += len(chunk)
+                        total_bytes += len(chunk)
+                        if file_bytes > MAX_UPLOAD_BYTES:
+                            raise HTTPException(
+                                status_code=413,
+                                detail=f"File {fname!r} exceeds 100MB limit",
+                            )
+                        if total_bytes > MAX_TOTAL_UPLOAD_BYTES:
+                            raise HTTPException(
+                                status_code=413,
+                                detail="Combined upload exceeds 200MB limit",
+                            )
+                        handle.write(chunk)
                 saved_paths.append(dest)
 
             try:
@@ -238,11 +342,23 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         quoted = '"' + clean_table.replace('"', '""') + '"'
-        with read_only_connection(ws.database_path) as con:
-            total_rows = int(con.execute(f"SELECT COUNT(*) FROM {quoted}").fetchone()[0])
-            cur = con.execute(f"SELECT * FROM {quoted} LIMIT {bounded}")
-            columns = [d[0] for d in cur.description]
-            rows = cur.fetchall()
+        count_res = execute_readonly_query(
+            ws.database_path,
+            f"SELECT COUNT(*) FROM {quoted}",
+            max_rows=1,
+            timeout_seconds=5.0,
+            validate=False,
+        )
+        total_rows = int(count_res["rows"][0][0])
+        preview_res = execute_readonly_query(
+            ws.database_path,
+            f"SELECT * FROM {quoted} LIMIT {bounded}",
+            max_rows=bounded,
+            timeout_seconds=5.0,
+            validate=False,
+        )
+        columns = preview_res["columns"]
+        rows = preview_res["rows"]
         return json_safe(
             {
                 "table": clean_table,
@@ -295,19 +411,44 @@ def create_app(
         started = time.monotonic()
         temp = 0.0 if req.n_samples == 1 else req.temperature
         client = client_factory(temp)
-        result = analyze_question(
-            ws,
-            client,
-            req.question,
+        contract = TaskContract(
+            task_id=new_task_id("studio"),
+            workspace_id=ws.workspace_id,
+            question=req.question,
+            execution_mode="voting_harness",
+            profile="generic",
             n_samples=req.n_samples,
-            threshold=req.threshold,
-            on_event=on_event,
+            vote_threshold=req.threshold,
         )
+        outcome = runtime.execute(
+            contract,
+            client,
+            workspace=ws,
+            on_event=on_event,
+            enable_l2_repair=True,
+            write_trace=True,
+        )
+        result = outcome.raw_output
         if req.compare_baseline and req.n_samples > 1:
             if on_event:
                 on_event({"type": "baseline_start"})
             baseline_client = client_factory(0.0)
-            baseline = analyze_question(ws, baseline_client, req.question, n_samples=1, threshold=1)
+            base_contract = TaskContract(
+                task_id=new_task_id("studio_base"),
+                workspace_id=ws.workspace_id,
+                question=req.question,
+                execution_mode="voting_harness",
+                profile="generic",
+                n_samples=1,
+                vote_threshold=1,
+            )
+            baseline = runtime.execute(
+                base_contract,
+                baseline_client,
+                workspace=ws,
+                enable_l2_repair=True,
+                write_trace=False,
+            ).raw_output
             result["baseline_comparison"] = {
                 "decision": baseline["delivery"]["decision"],
                 "answer": baseline["answer"],
@@ -348,7 +489,7 @@ def create_app(
             raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     @app.post("/api/workspaces/{workspace_id}/analyze/stream")
-    async def analyze_stream(workspace_id: str, req: AnalyzeRequest) -> StreamingResponse:
+    async def analyze_stream(workspace_id: str, req: AnalyzeRequest, request: Request) -> StreamingResponse:
         ws = _get_workspace(workspace_id)
         event_queue: queue.Queue[tuple[str, dict[str, Any]] | None] = queue.Queue()
 
@@ -365,20 +506,10 @@ def create_app(
             finally:
                 event_queue.put(None)
 
-        thread = threading.Thread(target=worker, daemon=True)
-        thread.start()
-
-        async def generator():
-            loop = asyncio.get_running_loop()
-            while True:
-                item = await loop.run_in_executor(None, event_queue.get)
-                if item is None:
-                    break
-                ev_name, payload = item
-                yield _format_sse(ev_name, payload)
+        sse_pool.submit(worker)
 
         return StreamingResponse(
-            generator(),
+            _sse_stream_generator(request, event_queue),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
@@ -422,6 +553,7 @@ def create_app(
         workspace_id: str,
         conversation_id: str,
         req: ConversationTurnRequest,
+        request: Request,
     ) -> StreamingResponse:
         ws = _get_workspace(workspace_id)
         # Validate conversation exists in this workspace before starting SSE stream.
@@ -461,20 +593,10 @@ def create_app(
             finally:
                 event_queue.put(None)
 
-        thread = threading.Thread(target=worker, daemon=True)
-        thread.start()
-
-        async def generator():
-            loop = asyncio.get_running_loop()
-            while True:
-                item = await loop.run_in_executor(None, event_queue.get)
-                if item is None:
-                    break
-                ev_name, payload = item
-                yield _format_sse(ev_name, payload)
+        sse_pool.submit(worker)
 
         return StreamingResponse(
-            generator(),
+            _sse_stream_generator(request, event_queue),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )

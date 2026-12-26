@@ -12,4 +12,4 @@
 
 建议先走一遍 **04 执行与纠错 → 05 证据与交付**，再看 **GT17**：为什么两段 SQL 都能执行，先筛付款行却得到 200.58，先筛订单再汇总全部付款才得到 202.02。
 
-主线按 Studio 实现绘制；Olist 固定流程和 MCP 是其他入口，不是串行步骤。实现与证据链接固定在[源码快照 `20b9c6b`](https://github.com/JiangHui0203/veriagent/commit/20b9c6bd6be8382b5eaeeebcfd9f6060eec6d6d7)。
+主线按 Studio 实现绘制；Olist 固定流程和 MCP 是其他入口，不是串行步骤。图示基线对应历史快照 `20b9c6b`，最新 **Kernel (L0) + 三正交平面** 工程地图（含 `core/`、`data_agent/runtime/`、`data_agent/verification/`、`evaluation/core/`、`governance/` 与 `post_training/admission.py`）见 [architecture.md](architecture.md) 与 [legacy_modules.md](legacy_modules.md)。

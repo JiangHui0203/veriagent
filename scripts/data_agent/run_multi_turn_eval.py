@@ -19,7 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--methods", nargs="+", choices=["baseline_a", "baseline_b", "proposed"], default=["baseline_a", "baseline_b", "proposed"])
     parser.add_argument("--n-samples", type=int, default=1)
     parser.add_argument("--output", type=Path, default=None)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.mode == "offline-check":
         turn_total = sum(len(d["turns"]) for d in MULTI_TURN_BENCHMARK)
@@ -55,7 +55,11 @@ def main(argv: list[str] | None = None) -> int:
             for dialog in MULTI_TURN_BENCHMARK
         ]
         report[method] = {
-            "metrics": score_multi_turn_runs(MULTI_TURN_BENCHMARK, results),
+            "metrics": score_multi_turn_runs(
+                MULTI_TURN_BENCHMARK,
+                results,
+                database_path=ws.db_path if args.workspace_id == "olist" else None,
+            ),
             "dialogs": results,
         }
     text = json.dumps(report, ensure_ascii=False, indent=2)

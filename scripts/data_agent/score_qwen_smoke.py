@@ -12,10 +12,10 @@ from typing import Any, Optional
 from veriagent.data_agent.trace import load_trace
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RESULTS_ROOT = PROJECT_ROOT / "results" / "data_agent" / "qwen3_8b_smoke_v0"
 DEFAULT_GOLD_FILE = (
-    PROJECT_ROOT / "veriagent" / "datasets" / "olistbr" / "tasks" / "v0" / "gold_v0.jsonl"
+    PROJECT_ROOT / "datasets" / "olistbr" / "tasks" / "v0" / "gold_v0.jsonl"
 )
 SCORED_TASK_IDS = ("DA01", "DA02", "DA10")
 

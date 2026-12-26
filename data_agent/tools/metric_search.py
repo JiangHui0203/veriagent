@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import json
-import math
-import re
-import unicodedata
-from collections import Counter
 from functools import lru_cache
+import json
 from typing import Any
 
+from ...core.metric_contract import (
+    HybridMetricRetriever,
+    match_metric_alias,
+    normalize_alias as _normalize,
+)
 from ..db import METRIC_CONTRACT_PATH
 from ..schemas import ToolResult
 from .metric_rules import machine_rules
@@ -115,10 +116,6 @@ UNSUPPORTED_ALIASES = (
 )
 
 
-def _normalize(text: str) -> str:
-    return re.sub(r"\s+", " ", text.strip().lower().replace("_", " ").replace("-", " "))
-
-
 def requests_unsupported_metric(text: str) -> bool:
     if not isinstance(text, str):
         return False
@@ -156,17 +153,11 @@ def search_metric_definition(query: str) -> ToolResult:
             retryable=False,
         )
 
-    candidates = []
-    for metric_id, definition in METRICS.items():
-        aliases = [metric_id, *definition["aliases"]]
-        for alias in aliases:
-            normalized_alias = _normalize(alias)
-            if normalized_query == normalized_alias or (
-                f" {normalized_alias} " in f" {normalized_query} "
-            ):
-                candidates.append((len(normalized_alias), metric_id))
-
-    if not candidates:
+    metric_id = match_metric_alias(
+        query,
+        ((mid, [mid, *defn["aliases"]]) for mid, defn in METRICS.items()),
+    )
+    if metric_id is None:
         return ToolResult(
             tool="search_metric_definition",
             ok=False,
@@ -176,7 +167,6 @@ def search_metric_definition(query: str) -> ToolResult:
             retryable=True,
         )
 
-    metric_id = max(candidates)[1]
     definition = METRICS[metric_id]
     result = {
         "metric_id": metric_id,
@@ -194,62 +184,32 @@ def search_metric_definition(query: str) -> ToolResult:
     return ToolResult(tool="search_metric_definition", ok=True, result=result)
 
 
-def _normalize_knowledge(text):
-    return unicodedata.normalize("NFKC", text).casefold().replace("_", " ")
-
-
-def _terms(text):
-    for token in re.findall(r"[a-z0-9]+|[\u3400-\u9fff]+", text):
-        if token.isascii() or len(token) == 1:
-            yield token
-        else:
-            yield from (token[i:i + 2] for i in range(len(token) - 1))
-
-
-def _grams(text):
-    return Counter(text[i:i + 2] for i in range(len(text) - 1) if " " not in text[i:i + 2])
-
-
 @lru_cache(maxsize=1)
-def _index():
+def _retriever() -> HybridMetricRetriever:
     docs = json.loads(METRIC_CONTRACT_PATH.with_name("metric_knowledge.json").read_text(encoding="utf-8"))
-    index = []
-    frequencies = Counter()
+    entries = []
     for doc in docs:
         mid = doc["metric_id"]
         aliases = [mid, doc["name"], *doc["synonyms"], *METRICS.get(mid, {}).get("aliases", [])]
-        names = _normalize_knowledge(" ".join(aliases))
-        terms = Counter(_terms(f"{names} {names} {_normalize_knowledge(doc['calculation'])}"))
-        grams = _grams(names)
-        index.append((doc, terms, sum(terms.values()), grams, math.sqrt(sum(v*v for v in grams.values()))))
-        frequencies.update(terms.keys())
-    idf = {t: math.log1p((len(docs) - df + 0.5) / (df + 0.5)) for t, df in frequencies.items()}
-    return index, idf, sum(row[2] for row in index) / len(index)
+        entries.append((doc, aliases, doc["calculation"]))
+    return HybridMetricRetriever(entries)
 
 
 def search_metric_knowledge(query: str, top_k: int = 5) -> dict[str, Any]:
     """Rank business definitions locally; only six IDs have an executable V0 contract."""
-    if not isinstance(query, str) or not query.strip():
-        raise ValueError("query must be a non-empty string")
-    if type(top_k) is not int or top_k < 1:
-        raise ValueError("top_k must be a positive integer")
-    index, idf, avg_len = _index()
-    query_text = _normalize_knowledge(query.strip())
-    tokens = sorted(set(_terms(query_text)))
-    grams = _grams(query_text)
-    norm = math.sqrt(sum(v*v for v in grams.values()))
-    scores = []
-    for doc, terms, length, name_grams, name_norm in index:
-        factor = 1.2 * (0.25 + 0.75 * length / avg_len)
-        bm25 = sum(idf[t] * terms[t] * 2.2 / (terms[t] + factor)
-                   for t in tokens if t in terms)
-        cosine = sum(v * name_grams[g] for g, v in grams.items()) / (norm * name_norm) if norm and name_norm else 0
-        exact = query_text == _normalize_knowledge(doc["metric_id"])
-        scores.append((bm25, cosine, exact, doc))
-    best = max(row[0] for row in scores) or 1
-    ranked = [(0.65 * bm25 / best + 0.35 * cosine + int(exact), doc)
-              for bm25, cosine, exact, doc in scores if bm25 or cosine or exact]
-    ranked.sort(key=lambda row: (-row[0], row[1]["metric_id"]))
-    hits = [dict(doc, synonyms=list(doc["synonyms"]), score=round(score, 6), supported_in_v0=doc["metric_id"] in METRICS)
-            for score, doc in ranked[:top_k]]
-    return {"query": query, "top_k": top_k, "retrieved_metric_ids": [h["metric_id"] for h in hits], "hits": hits}
+    ranked = _retriever().search(query, top_k=top_k, score_digits=6)
+    hits = [
+        dict(
+            doc,
+            synonyms=list(doc["synonyms"]),
+            score=score,
+            supported_in_v0=doc["metric_id"] in METRICS,
+        )
+        for score, doc in ranked
+    ]
+    return {
+        "query": query,
+        "top_k": top_k,
+        "retrieved_metric_ids": [h["metric_id"] for h in hits],
+        "hits": hits,
+    }

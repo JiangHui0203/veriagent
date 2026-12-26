@@ -33,6 +33,7 @@ def build_calibration_report(
     model_b: str = "",
     timestamp: str = "",
     pairwise_results: Optional[list[PairwiseResult]] = None,
+    calibration_summary: Optional[dict] = None,
 ) -> str:
     """Generate a Markdown calibration & agreement report and write to output_path."""
     ts = timestamp or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -337,6 +338,20 @@ def build_calibration_report(
                 f"Bias Rate = {_pct(bs.position_bias_rate)}）**：CoT-first 协议有效抑制了位置偏差，"
                 "双向校准进一步消除了剩余单轮摆动。"
             )
+
+    if calibration_summary is not None and calibration_summary.get("count", 0) > 0:
+        lines += [
+            "## 置信度校准分析（ECE / Brier / Reliability）",
+            "",
+            "| 指标 | 数值 | 说明 |",
+            "|------|------|------|",
+            f"| 样本数 | {calibration_summary['count']} | 置信度来源：`{calibration_summary.get('confidence_source', 'unknown')}` |",
+            f"| **ECE** (Expected Calibration Error) | **{_fmt_num(calibration_summary.get('ece'), 4)}** | 越接近 0 表示置信度校准越好 |",
+            f"| **MCE** (Maximum Calibration Error) | {_fmt_num(calibration_summary.get('mce'), 4)} | 最大分箱校准偏差 |",
+            f"| **Brier Score** | {_fmt_num(calibration_summary.get('brier_score'), 4)} | 概率预测均方误差（越低越好） |",
+            f"| 平均置信度 vs 实际准确度 | {_pct(calibration_summary.get('avg_confidence'))} vs {_pct(calibration_summary.get('accuracy'))} | 过自信/欠自信方向诊断 |",
+            "",
+        ]
 
     if not recs:
         recs.append("- 本次运行无足够样本统计，建议运行完整评测集后再行分析。")

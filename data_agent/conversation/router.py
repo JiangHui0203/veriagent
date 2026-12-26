@@ -174,7 +174,7 @@ def route_followup(
         explicit_reference_turn_id=referenced_turn_id,
         conversation_summary=memory["summary"],
     )
-    reply = client.generate_json(messages, IntentRoute, max_attempts=1)
+    reply = client.generate_json(messages, IntentRoute, max_attempts=2)
     usage["llm_calls"] = 1
     usage["prompt_tokens"] = reply.prompt_tokens
     usage["completion_tokens"] = reply.completion_tokens

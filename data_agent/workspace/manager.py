@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+from ...core.storage import atomic_write_json, file_lock
 from ..db import ALLOWED_TABLES, DEFAULT_DATABASE_PATH, PROJECT_DIR, TABLE_DESCRIPTIONS
 from .ingestor import ingest_files_to_duckdb, sanitize_identifier
 from .metrics import WorkspaceMetricStore
@@ -28,10 +29,19 @@ class Workspace:
     description: str = ""
     builtin: bool = False
     created_at: str = ""
+    cache_dir: Path | None = None
 
     @property
     def profile_path(self) -> Path:
+        if self.is_olist() and self.cache_dir is not None:
+            return self.cache_dir / "_olist_profile.json"
         return self.root_dir / "profile.json"
+
+    @property
+    def traces_dir(self) -> Path:
+        if self.is_olist() and self.cache_dir is not None:
+            return self.cache_dir / "_olist_traces"
+        return self.root_dir / "traces"
 
     @property
     def metrics_path(self) -> Path:
@@ -44,9 +54,23 @@ class Workspace:
     def is_olist(self) -> bool:
         return self.builtin and self.workspace_id == "olist"
 
+    def _db_cache_key(self) -> dict[str, Any]:
+        resolved = Path(self.database_path).resolve()
+        st = resolved.stat()
+        return {"path": str(resolved), "size": st.st_size, "mtime_ns": st.st_mtime_ns}
+
     def load_profile(self, *, refresh: bool = False) -> dict[str, Any]:
-        if not refresh and not self.is_olist() and self.profile_path.is_file():
-            return json.loads(self.profile_path.read_text(encoding="utf-8"))
+        cache_path = self.profile_path
+        if not refresh and cache_path.is_file():
+            try:
+                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+                if self.is_olist():
+                    if isinstance(cached, dict) and cached.get("_cache_meta") == self._db_cache_key():
+                        return {k: v for k, v in cached.items() if k != "_cache_meta"}
+                else:
+                    return cached
+            except Exception:
+                pass
         allowed = ALLOWED_TABLES if self.is_olist() else None
         profile = profile_database(self.database_path, allowed_tables=allowed)
         if self.is_olist():
@@ -54,11 +78,13 @@ class Workspace:
                 desc = TABLE_DESCRIPTIONS.get(table["table"])
                 if desc:
                     table["description"] = desc
+            if self.cache_dir is not None:
+                payload = {**profile, "_cache_meta": self._db_cache_key()}
+                with file_lock(cache_path):
+                    atomic_write_json(cache_path, payload, indent=2)
         else:
-            self.root_dir.mkdir(parents=True, exist_ok=True)
-            tmp = self.profile_path.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(profile, ensure_ascii=False, indent=2), encoding="utf-8")
-            tmp.replace(self.profile_path)
+            with file_lock(cache_path):
+                atomic_write_json(cache_path, profile, indent=2)
         return profile
 
     def metric_store(self) -> WorkspaceMetricStore:
@@ -115,6 +141,7 @@ class WorkspaceManager:
             mode="contracted",
             description="Built-in Olist 6-table benchmark workspace with frozen V0 metric contracts.",
             builtin=True,
+            cache_dir=self.root_dir,
         )
 
     def _load_meta(self, ws_dir: Path) -> Workspace:
@@ -195,9 +222,12 @@ class WorkspaceManager:
             **asdict(ws),
             "database_path": str(ws.database_path),
             "root_dir": str(ws.root_dir),
+            "cache_dir": str(ws.cache_dir) if ws.cache_dir is not None else None,
             "ingestion": ingestion,
         }
-        (ws_dir / "workspace.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        meta_path = ws_dir / "workspace.json"
+        with file_lock(meta_path):
+            atomic_write_json(meta_path, meta, indent=2)
         profile = ws.load_profile(refresh=True)
         return ws, {"ingestion": ingestion, "profile": profile}
 

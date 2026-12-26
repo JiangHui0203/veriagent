@@ -13,7 +13,10 @@ from typing import Any
 
 import duckdb
 
-from olist_common import DATABASE_NAME, DEFAULT_DATA_DIR
+try:
+    from .olist_common import DATABASE_NAME, DEFAULT_DATA_DIR
+except ImportError:
+    from olist_common import DATABASE_NAME, DEFAULT_DATA_DIR
 
 
 EXPECTED_TASK_IDS = [f"DA{index:02d}" for index in range(1, 11)]

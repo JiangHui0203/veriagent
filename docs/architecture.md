@@ -1,117 +1,123 @@
-# VeriAgent 系统架构 · Olist Data Agent
+# VeriAgent 系统架构（Kernel + 3 Orthogonal Planes）
 
-## 1. 系统架构图
+> VeriAgent 是一套 **可验证 Data Agent 与质量工程体系**。系统以 **Kernel（L0）+ 三张正交工程平面（Online Runtime & Verifiable Delivery / Offline Evaluation & Calibration / Governance & Post-Training）** 组织，并通过静态单向依赖门禁（[test_architecture_boundaries.py](../tests/test_architecture_boundaries.py)）防止循环耦合。
 
-同一个业务问题可以走固定的分析步骤，也可以由模型逐轮选择工具。两条路径共用 Olist 数据和指标定义。评测时，批量 Runner 把题面交给 Agent，评分器保留金标，等 Trace 写出后再逐题比较。
+---
+
+## 1. 总体架构图
 
 ```mermaid
 flowchart TB
-    %%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 34, "padding": 10, "wrappingWidth": 260}}}%%
-    accTitle: VeriAgent Olist Data Agent 四层架构
-    accDescr: 固定流程和原生工具调用共用指标契约与只读数据。冻结题集驱动两种入口，执行记录用于评分、归因、裁判校准和逐题回归。
+    subgraph K0["Kernel (L0) · core/ — 零向上依赖公共内核"]
+        direction LR
+        K_ID["ids / hashing / versioning<br/>Task·Run·Trace·Receipt·BadCase ID"]
+        K_CON["7 大核心数据契约<br/>Task · Metric · AuditReceipt · Eval<br/>BadCase · DatasetManifest · Experiment"]
+        K_SQL["SafeSQLExecutor<br/>sqlglot AST 沙箱 · 只读 · 内存/超时硬限"]
+        K_IO["storage / trace / contamination<br/>flock 原子写 · UnifiedTraceWriter · 6 集防污染"]
+    end
 
-    subgraph L4["Layer 4 · 自动化评测与回归闭环"]
+    subgraph P1["Plane 1 · 在线执行与独立可验证交付 (Online Runtime & Delivery)"]
         direction TB
-        catalog["88 题冻结评测集<br/>70 题可答 · 18 题应拒答"]
-        batch["benchmark_runner<br/>逐题运行所选 Agent 入口"]
-        trace["全链路 Trace · JSONL<br/>运行事件与逐题记录"]
-        score["确定性评分<br/>核对结果列、数值与拒答"]
-        usage["Tool-use / RAG 归因<br/>参数幻觉 · 检索或生成失败"]
-        judge["CoT-First LLM-as-a-Judge<br/>单题评分 · A/B 与 B/A 换位校准"]
-        diff["regression_report.md<br/>样本级 Diff 与复盘"]
-        catalog --> batch --> trace
-        trace --> score
-        trace --> usage
-        trace --> judge
-        score --> diff
-        usage -.- diff
-        judge -.- diff
+        subgraph P1A["Plane 1A · Agent 工程执行"]
+            RT["AgentRuntime 状态机<br/>(fixed_stage / voting_harness / tool_loop)<br/>RecoveryManager · ContextAssembler"]
+            CONV["ConversationEngine 多轮状态<br/>意图路由 · 证据复用 · 变更追踪"]
+            WS["WorkspaceManager + MetricContractStore<br/>CSV/XLSX/Parquet/DuckDB · 画像缓存 · 混合检索"]
+            TOOLS["ToolRegistry (版本/权限) ↔ MCP Server<br/>支持 --workspace-id 任意工作区接入"]
+            STUDIO["VeriAgent Studio<br/>FastAPI SSE (CORS/Token/流式上传/限流) + Vue"]
+        end
+        subgraph P1B["Plane 1B · 独立四级确定性校验"]
+            VP["VerificationPipeline<br/>L1 执行安全 · L2 结构/扇出/基数探针<br/>L3 契约与时间语义 · L4 多行/正文数字落地校验"]
+            CR["ConsensusRouter (strict | generic)<br/>多路执行聚类投票 → 绿 / 黄 / 红三态"]
+            AR["AuditReceipt<br/>含 receipt_id / run_id / trace_id / checks / versions"]
+        end
+        STUDIO --> CONV --> RT
+        RT --> WS
+        RT --> TOOLS
+        RT --> VP --> CR --> AR
     end
 
-    subgraph L3["Layer 3 · 数据与确定性校验层"]
-        direction LR
-        contract["6 个可执行指标契约<br/>必需表 · 聚合粒度 · 时间字段"]
-        db[("DuckDB 只读执行引擎<br/>Olist V0 · 6 张表<br/>单条 SELECT / WITH · 最多 200 行")]
-        bounds["动态时间边界校验<br/>orders.order_purchase_timestamp"]
-        contract ---|约定时间字段| bounds
-        db -->|MIN / MAX| bounds
+    subgraph P2["Plane 2 · 离线评测与校准 (Evaluation & Regression)"]
+        direction TB
+        REG["BenchmarkRegistry<br/>olist_v1(冻结) · olist_v2(半开修正) · multi_turn_v1 · challenge"]
+        RUN["benchmark_runner & multi_turn_benchmark<br/>YAML 默认参数 · --resume · 成本/P95 · 30 条多轮确定性金标"]
+        STAT["evaluation/core/<br/>精确 McNemar · Holm-Bonferroni · 簇 Bootstrap CI"]
+        JUDGE["llm_judge<br/>领域无关 RubricSpec · generate_text()<br/>位置互换校准 · ECE/Brier · 4 态决策器"]
+        REGR["regression_report<br/>样本级 Diff · --fail-on-regression CI 门禁"]
+        REG --> RUN --> STAT --> REGR
+        RUN --> JUDGE
     end
 
-    subgraph L2["Layer 2 · 协议与工具层（MCP + RAG）"]
-        direction LR
-        local["minimal · 进程内调用<br/>ToolRegistry 与检索函数"]
-        mcp["tool_calling · 独立 MCP Server (stdio)<br/>list_tools 发现 · call_tool 调用"]
-        base["默认 4 个只读工具<br/>inspect_schema · get_time_coverage<br/>lookup_metric · execute_readonly_sql"]
-        rag["search_metric_knowledge<br/>57 条指标知识 · 本地混合检索<br/>BM25 + 字符二元组余弦"]
-        mcp --> base
-        mcp -->|--enable-rag 发布第 5 项| rag
-        local -->|启用 RAG| rag
+    subgraph P3["Plane 3 · 问题治理与以评促训 (Governance & Post-Training)"]
+        direction TB
+        RCA["governance/<br/>两级故障分类 · TraceAnalyzer · SQL AST-Diff RCA<br/>(自动识别金标缺陷 / JOIN 扇出 / 过滤差异 / API 超窗)"]
+        ROUTE["FixRouter & BadCaseStore<br/>按根因分流至 catalog / rag / runtime / policy / data"]
+        ADMIT["post_training/admission.py<br/>6 道硬入池门槛 (含 6 集防污染 & DPO ≥50% on-policy)<br/>签发内容寻址 DatasetManifest"]
+        PTRUN["post_training/runner.py & ExperimentRegistry<br/>统一 4090/A100 声明式流程 · 自动 PROMOTED / REJECTED"]
+        RCA --> ROUTE --> ADMIT --> PTRUN
     end
 
-    subgraph L1["Layer 1 · Agent 决策与护栏层"]
-        direction LR
-        minimal["minimal_runner · 固定流程<br/>v2 · 1-Shot SQL 有界修复"]
-        native["原生 tool_calling<br/>默认 max_turns=6<br/>JSON Schema 参数校验"]
-        stop(["STOP_WITH_DATA_GAP<br/>说明缺口，安全拒答"])
-        minimal --> stop
-        native -->|客户端拒答动作| stop
-    end
-
-    L1 --> L2
-    L2 --> L3
-    L3 -->|预执行金标 SQL| L4
-    diff -. 以评测牵引优化 .-> L1
-
-    classDef agent fill:#eef4fb,stroke:#56789d,color:#18334d
-    classDef tool fill:#eaf6f3,stroke:#488579,color:#163e36
-    classDef data fill:#f3f2fa,stroke:#80769f,color:#352e49
-    classDef eval fill:#f4f6f8,stroke:#718196,color:#26394a
-    classDef result fill:#fff3db,stroke:#a87b30,color:#513b13
-    class minimal,native agent
-    class local,mcp,base,rag tool
-    class contract,db,bounds data
-    class catalog,batch,trace,score,usage,judge eval
-    class stop,diff result
-    style L1 fill:#f8fafd,stroke:#7893af,color:#18334d
-    style L2 fill:#f6fbf9,stroke:#7da99f,color:#163e36
-    style L3 fill:#faf9fd,stroke:#a299b7,color:#352e49
-    style L4 fill:#fafbfc,stroke:#98a6b7,color:#26394a
-    linkStyle default stroke:#52687a,stroke-width:1.5px
+    P1 --> K0
+    P2 --> K0
+    P3 --> K0
+    P2 -->|"Trace & 失败样本"| P3
+    P3 -. "晋级后回流基准复测" .-> P2
+    P3 -. "策略 / 契约 / 适配器升级" .-> P1
 ```
 
-默认的 **`minimal_runner`** 通过本地工具解析指标、查表结构、执行 SQL，再核对单行结果与最终回答。`--profile v2` 在 SQL 执行失败或单行聚合结果全为 NULL 时，带上原 SQL 和诊断，最多请求一次修复。**`tool_calling`** 从 stdio 会话发现工具，调用前校验工具名与参数。默认六轮按模型回复计，一轮可调用多个工具。模型用客户端动作 `stop_with_data_gap(reason)` 说明数据缺口，耗尽轮次则以 `MAX_TURNS` 记为失败。[固定流程](../data_agent/runner/minimal_runner.py) · [原生工具循环](../data_agent/runner/tool_calling.py)
+---
 
-**Olist V0 的六张表**是 `orders`、`customers`、`order_items`、`order_payments`、`products` 和 `category_translation`。购买时间的上下界取自当前库的 `orders.order_purchase_timestamp`。minimal v2 用它检查可识别且完全越界的请求，原生模式可调用 `get_time_coverage` 取证。两个入口执行分析 SQL 时都用只读连接，关闭外部访问，接受单条 SELECT 或 WITH 查询，最多返回 200 行。[DuckDB 连接与表清单](../data_agent/db.py) · [SQL 执行器](../data_agent/tools/sql_executor.py) · [MCP 工具](../mcp_server/server.py)
+## 2. 跨平面单向依赖与协议边界
 
-开启 **`--enable-rag`** 后，两种模式先用原问题检索 Top-5 定义，原生模式还可通过 MCP 补检。排序融合归一化 BM25（65%）和字符二元组余弦（35%），精确命中指标 ID 可额外加分。57 条定义中，6 条有可执行契约，51 条用于解释业务口径。例如，“平均每单支付”要求先按订单汇总支付流水，再对订单求平均。[指标检索实现](../data_agent/tools/metric_search.py) · [知识库](../knowledge/metric_knowledge.json)
+由 [test_architecture_boundaries.py](../tests/test_architecture_boundaries.py) 在 CI 中静态解析 AST 强制校验：
 
-每次运行把模型请求事件、工具结果、SQL 和终态写入 `traces/<run_id>/trace.jsonl`。批量 Runner 为每个模型另写一份 `trace.jsonl`，每行对应一次运行，含评分、耗时和 token 数。确定性评分检查可答题的结果列与数值、不可答题的拒答行为。工具评估统计调用成功率、参数幻觉率和工具轮次。RAG 评估以首次检索算 Recall@5，以首次及补检交付的全部候选区分检索失败和生成失败，基础设施异常单列。[批量入口](../scripts/data_agent/benchmark_runner.py) · [评分与归因](../evaluation/benchmark_scoring.py)
+1. **Kernel (`core/`)**：严格零向上依赖，禁止导入 `data_agent`、`api`、`evaluation`、`governance`、`llm_judge`、`post_training`、`mcp_server`、`scripts`。
+2. **Plane 1 (`data_agent/`)**：禁止反向导入 `post_training`、`governance`、`api`，确保在线运行与离线训练/治理完全解耦。
+3. **贯穿全链路的统一追踪标识**：
+   - `task_id`：题目或轮次业务标识；
+   - `run_id`：单次执行实例（仅在实际执行 SQL 时生成，0-SQL 证据复用轮次保持 `None`）；
+   - `trace_id`：全链路事件流标识（每轮会话与每次执行必签发）；
+   - `receipt_id`：独立审核回执标识，与 `TraceEvent`、`EvaluationRecord`、`BadCaseRecord`、`ExperimentRecord` 闭环关联。
 
-Judge 先写判定理由，再输出 JSON。Pointwise 对分析思路、SQL 和结论分别打 1–5 分。Pairwise 将同一对回答按 A/B、B/A 各评一次，双方位次还原后两轮均指向同一胜者才判胜，有分歧则记平局。Judge 单独写出校准报告。回归脚本读取两版 benchmark 的逐题记录，按题对齐 `e2e_pass`，标记修复、退化、持续失败和持续通过。开发者可从 Diff 回看 Trace，结合归因和 Judge 复核，调整护栏后复跑原题。[Judge 与换位策略](../llm_judge/judge.py) · [裁判评测入口](../scripts/data_agent/run_llm_judge.py) · [回归报告入口](../scripts/data_agent/regression_report.py)
+---
 
-## 2. 手绘 / PPT 复刻指南
+## 3. 四大核心工程能力与代码映射
 
-用 16∶9 画布，左侧约六成放运行时，右侧四成放评测。实线表示调用或产物流向。评测区内的两条无箭头点线表示同题复盘可参考的诊断，右上边缘留给返回运行时的反馈虚线。直接复用 Mermaid 时，可将图导出为 SVG 放入幻灯片，放大后文字和连线仍然清晰。
+### 3.1 Kernel L0 公共基础设施 (`core/`)
 
-| 画布位置 | 放置模块 | 箭头与讲解顺序 |
-| --- | --- | --- |
-| 左上 · Layer 1 | 并排画 minimal 和原生两张入口卡，各自写上修复或轮次护栏。旁边放琥珀色拒答框。 | 两个入口都可指向拒答。向下分别连本地工具和 stdio 服务。 |
-| 左中 · Layer 2 | 本地调用在左，MCP 在右。MCP 下列四个常驻工具，第五项与 57 条知识库放在一起。 | 从 MCP 分出基础工具与可选检索两支。本地流程也能直接检索，两个入口都可取得 Top-5。 |
-| 左下 · Layer 3 | 用圆柱画 DuckDB 和六表，旁列六个指标契约与购买时间边界。 | 从本地工具和 MCP 基础工具连到本层。由 DuckDB 连到 MIN/MAX，在契约卡上举“先按单汇总再求均值”的例子。 |
-| 右侧 · Layer 4 | 上方排冻结题集、批量 Runner 和 JSONL，中间分出确定性评分、Tool-use/RAG、Judge 三路，下方放样本 Diff。 | 题集 → Runner → Trace → 三路评估。两版确定性结果连到 Diff，归因与 Judge 用于复盘。由 Diff 沿外侧画虚线返回 Layer 1，标“以评测牵引优化”。 |
+| 模块 | 职责 | 核心实现 |
+|---|---|---|
+| ID / 哈希 / 版本 | 唯一 ID 生成、规范化 SHA-256、Git/代码/契约版本戳 | [ids.py](../core/ids.py) · [hashing.py](../core/hashing.py) · [versioning.py](../core/versioning.py) |
+| 7 大数据契约 | `TaskContract`、`MetricContract`、`AuditReceiptContract`、`EvaluationRecord`、`BadCaseRecord`、`DatasetManifest`、`ExperimentRecord` | [contracts.py](../core/contracts.py) |
+| 统一 SQL 沙箱 | `sqlglot` AST 只读校验（阻断多语句、`$$` 注入、30 类写/DDL AST、27 个文件/元数据函数）+ `read_only` / `enable_external_access=false` / 内存与中断超时硬限 | [sql_sandbox.py](../core/sql_sandbox.py) |
+| 并发持久化与追踪 | 跨线程/跨进程 `flock` + 原子写、`UnifiedTraceWriter`、统一 `HybridMetricRetriever`、6 套评测集防污染卫士 | [storage.py](../core/storage.py) · [trace.py](../core/trace.py) · [metric_contract.py](../core/metric_contract.py) · [contamination.py](../core/contamination.py) |
 
-**建议贴在模块旁的数字**
+### 3.2 Plane 1：在线执行（1A）与独立四级验证（1B）
 
-| 标注位置 | 图上短标签 | 指标口径说明 |
-| --- | --- | --- |
-| 冻结题集 | **88 题** | 时间窗口 25、粒度陷阱 25、干扰项 20、应拒答 18。题集保存参考 SQL 的执行结果，并用哈希标识题目、参考和数据库。[冻结题集构建](../evaluation/extended_catalog.py) |
-| 样本 Diff | **E2E 56.8% → 85.2%** | `deepseek-v4-flash` 的 minimal 基线与 v2 在相同 88 题上从 50 题通过增至 75 题，修复 25 题、退化 0 题。见 [v1→v2 回归报告](../reports/benchmark_v1_to_v2_regression.md)。 |
-| Judge 单题评分 | **κ ≈ 0.726** | 88 条基线样本上，Pointwise 与确定性通过标签的一致性。综合分阈值扫描到 4.5 时 κ 为 0.7256，默认阈值 3.5 时为 0.6149。见 [单点校准报告](../reports/judge_pointwise_calibration.md)。[一致性计算](../llm_judge/agreement.py) |
-| 本地混合检索 | **Recall@5 93.75%** | 启用 RAG 的原生模式在 20 题子集上，对原问题首次检索的逐题召回率取宏平均。同次端到端通过 14/20。[逐题评测说明](metric_rag_evaluation.md) |
-| 评测区页脚 | **离线单测全绿** | 通过 `python -B -m pytest -c pytest.ini -q -p no:cacheprovider tests` 离线校验。[离线测试工作流](../.github/workflows/tests.yml) |
+- **1A Agent 运行时（`data_agent/runtime/`、`data_agent/conversation/`、`data_agent/workspace/`、`mcp_server/`、`api/`）**：
+  - [state_machine.py](../data_agent/runtime/state_machine.py) 与 [engine.py](../data_agent/runtime/engine.py)：显式状态机 `AgentRuntime` 统一编排 `fixed_stage`、`voting_harness`、`tool_loop` 三种执行模式；
+  - [recovery.py](../data_agent/runtime/recovery.py) 与 [client.py](../data_agent/llm/client.py)：区分瞬态网络/429/5xx 错误指数退避重试与逻辑错误定向修复，新增公共 `generate_text()` 与费用估算 `estimate_cost_usd()`；
+  - [registry.py](../data_agent/tools/registry.py) 与 [mcp_server/](../mcp_server/__main__.py)：工具版本与只读权限元数据、MCP `--workspace-id` 泛化接入任意异构工作区；
+  - [server.py](../api/server.py)：CORS 白名单、可选 `VERIAGENT_API_TOKEN` 鉴权、流式上传限额与 XLSX ZIP-bomb 防护、有界并发线程池与 SSE 断连感知。
+- **1B 独立可验证交付（`data_agent/verification/`、`data_agent/harness/`、`data_agent/runner/`）**：
+  - [pipeline.py](../data_agent/verification/pipeline.py)：独立于 Agent 自述的四级验证——`L1` 沙箱执行安全、`L2` AST 结构与 JOIN 扇出/子进程基数探针（[l2_structural.py](../data_agent/verification/l2_structural.py)）、`L3` 指标契约与时间边界语义（[l3_semantic.py](../data_agent/verification/l3_semantic.py)）、`L4` 多行/派生计数/正文数字落地核对（[answer_validation.py](../data_agent/runner/answer_validation.py)）；
+  - [consensus_router.py](../data_agent/verification/consensus_router.py)：合并严格模式与通用模式的多路执行聚类路由，输出绿 / 黄 / 红三态与完整 [audit_receipt.py](../data_agent/harness/audit_receipt.py)。
 
-以 **`UA16`** 为例走一遍全流程：这道题询问 2023 年第一季度的已签收订单支付金额。基线执行了求和查询，得到 NULL，评分为漏拒答。v2 先查出库内购买日期覆盖 2016-09-04 至 2018-10-17，直接返回 `STOP_WITH_DATA_GAP`。同一题在回归报告中由漏拒答变为正确拒答，列入 Fixed。[冻结题目](../evaluation/extended_tasks.py) · [逐题 Diff 实现](../evaluation/regression_report.py)
+### 3.3 Plane 2：离线评测、统计检验与裁判校准（`evaluation/`、`llm_judge/`）
 
-## 3. 异构数据工作台与多轮会话扩展
+- [evaluation/core/](../evaluation/core/stats.py) 与 [registry.py](../evaluation/registry.py)：精确 McNemar、**真正 step-down Holm-Bonferroni 校正**、配对簇 Bootstrap CI、统一数值/多行比对与版本化 `BenchmarkRegistry`（`olist_extended_v1` 冻结保留、`olist_extended_v2` 修正 11 道 `TW*` 午夜截断）。
+- [benchmark_runner.py](../scripts/data_agent/benchmark_runner.py) 与 [regression_report.py](../scripts/data_agent/regression_report.py)：支持 YAML `benchmark:` 默认配置、`--resume` 断点续跑、成本与 P95 统计、`Pass@k / Maj@k` 榜单渲染及 `--fail-on-regression` 自动化门禁。
+- [multi_turn_tasks.py](../evaluation/multi_turn_tasks.py) 与 [multi_turn_benchmark.py](../evaluation/multi_turn_benchmark.py)：为 12 个对话中的 30 个可执行轮次补齐确定性 DuckDB 金标 SQL，新增 `numeric_accuracy` 校验并修复基线 `baseline_a` / `baseline_b` 真实 token 与耗时遥测。
+- [llm_judge/](../llm_judge/calibration.py)：新增领域无关 `GENERIC_DATA_AGENT_RUBRIC_SPEC`、切换至公共 `LLMClient.generate_text()`、新增 Brier / ECE / MCE / 可靠性分箱、4+1 态 `EvaluationDecisionEngine` 与人工校准 dev/val 防泄露校验（[evaluation/gold/README.md](../evaluation/gold/README.md)）。
 
-在原有 Olist 基准四层架构之上，VeriAgent 新增了 **Workspace 异构数据层**（`data_agent/workspace/`）、**Conversation 多轮会话层**（`data_agent/conversation/`）以及 **VeriAgent Studio 工作台**（`api/` + `frontend/`），在不修改冻结 88 题基准的前提下支持任意 CSV/Excel/Parquet/DuckDB 接入与多轮可验证连续分析。详见 [多轮对话与连续数据分析设计文档](multi_turn_conversation.md)。
+### 3.4 Plane 3：根因治理与后训练入池闭环（`governance/`、`post_training/`）
+
+- [governance/](../governance/ast_diff_rca.py)：两级故障分类 + `sqlglot` 8 维 SQL AST-Diff 归因 + `FixRouter` 防盲目微调分流 + `flock` 持久化的 `BadCaseStore` 与 `ExperimentRegistry`。
+- [admission.py](../post_training/admission.py) 与 [runner.py](../post_training/runner.py)：6 道硬入池门槛（Schema、6 集零污染、AST/DuckDB 实跑、去重平衡、长度截断、DPO ≥50% on-policy 溯源）签发 `DatasetManifest`；声明式 `PostTrainingRunner` 在上卡前拦截不合格数据（实证拦截 `train_v2/dpo_train.json` 6.5% on-policy 负样本集），并在评测后自动完成 `PROMOTED` / `REJECTED` 裁决。
+
+---
+
+## 4. 历史核心指标与冻结遗留边界
+
+- **冻结 `olist_extended_v1` 历史基准**：DeepSeek-v4-flash `56.8% → 85.2%`（`p=5.96e-8`）；Qwen3-8B `Base 31.8% → SFT-v2 50.0%`（Holm `p=0.0046`），`DPO-v2 46.6%`；Judge `κ=0.726`；Harness v3 历史 `n=1` 升级 `67.05%`。
+- **修正 `olist_extended_v2` 双口径对账**：DeepSeek-v4-flash `60.2% → 89.8%`；Qwen3-8B `Base 29.5% → SFT-v2 53.4%`（`+23.9 pp`），`DPO-v2 50.0%`。详见 [v1 vs v2 双口径对账报告](../reports/catalog_v1_vs_v2_reconciliation.md)。
+- **冻结与遗留模块管理**：详见 [冻结/遗留模块清单](legacy_modules.md)。

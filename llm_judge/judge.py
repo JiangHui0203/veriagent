@@ -22,7 +22,7 @@ from typing import Any, Optional
 
 from ..data_agent.llm.client import LLMClient, RequestBudget
 from .prompts import pairwise_messages, pointwise_messages
-from .rubric import RubricScore
+from .rubric import RubricScore, RubricSpec
 
 
 # ---------------------------------------------------------------------------
@@ -38,6 +38,7 @@ class PointwiseResult:
     cot_text: str               # full CoT before JSON
     raw_response: str           # full raw LLM response
     brief_verdict: str = ""
+    confidence: Optional[float] = None
     prompt_tokens: int = 0
     completion_tokens: int = 0
     latency_ms: float = 0.0
@@ -45,11 +46,14 @@ class PointwiseResult:
     parse_error: Optional[str] = None
 
     def to_dict(self) -> dict:
-        return {
+        score_dict = self.score.to_dict()
+        # Avoid duplicating CoT text inside both `score.cot_reasoning` and top-level `cot_text`.
+        score_dict.pop("cot_reasoning", None)
+        payload = {
             "task_id": self.task_id,
             "model_judged": self.model_judged,
             "judge_model": self.judge_model,
-            "score": self.score.to_dict(),
+            "score": score_dict,
             "brief_verdict": self.brief_verdict,
             "cot_text": self.cot_text,
             "prompt_tokens": self.prompt_tokens,
@@ -58,6 +62,9 @@ class PointwiseResult:
             "parse_ok": self.parse_ok,
             "parse_error": self.parse_error,
         }
+        if self.confidence is not None:
+            payload["confidence"] = round(float(self.confidence), 4)
+        return payload
 
 
 @dataclass
@@ -222,6 +229,19 @@ def _parse_int_field(obj: dict, key: str) -> int:
     return v
 
 
+def _parse_confidence(obj: dict) -> Optional[float]:
+    val = obj.get("confidence")
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        conf = float(str(val).strip())
+    except (ValueError, TypeError):
+        return None
+    if not (0.0 <= conf <= 1.0):
+        return None
+    return conf
+
+
 def _preview_gold_result(gold_entry: Any) -> Optional[str]:
     """Normalize gold reference payload into a short display string or None."""
     if gold_entry is None:
@@ -256,6 +276,8 @@ class LLMJudge:
         *,
         max_tokens: int = 2048,
         request_interval: float = 0.3,
+        rubric_spec: Optional[RubricSpec] = None,
+        include_confidence: bool = False,
     ) -> None:
         self.client = llm_client
         self.judge_model: str = str(
@@ -264,6 +286,8 @@ class LLMJudge:
         )
         self.max_tokens = max_tokens
         self.request_interval = request_interval
+        self.rubric_spec = rubric_spec
+        self.include_confidence = include_confidence
 
     # ------------------------------------------------------------------
     # Internal LLM call (CoT-compatible: no forced response_format=json)
@@ -272,7 +296,8 @@ class LLMJudge:
     def _call(self, messages: list[dict[str, str]]) -> tuple[str, int, int, float]:
         """Call OpenAI-compatible client in text mode so CoT precedes JSON.
 
-        Returns (raw_text, prompt_tokens, completion_tokens, latency_ms).
+        Prefers public `LLMClient.generate_text()` (Phase 2) instead of reaching
+        into private `_transport`. Returns (raw_text, prompt_tokens, completion_tokens, latency_ms).
         """
         t0 = time.perf_counter()
 
@@ -281,6 +306,15 @@ class LLMJudge:
             raw = getattr(result, "raw_text", None) or getattr(result, "content", "") or ""
             pt = int(getattr(result, "prompt_tokens", 0) or 0)
             ct = int(getattr(result, "completion_tokens", 0) or 0)
+        elif hasattr(self.client, "generate_text"):
+            cfg = getattr(self.client, "config", None)
+            effective_max_tokens = self.max_tokens or (getattr(cfg, "max_tokens", None) if cfg else None)
+            result = self.client.generate_text(messages, max_tokens=effective_max_tokens)
+            if not result.ok:
+                raise RuntimeError(f"Judge LLM API error: {result.error}")
+            raw = result.raw_text or ""
+            pt = int(result.prompt_tokens or 0)
+            ct = int(result.completion_tokens or 0)
         elif hasattr(self.client, "_transport") and hasattr(self.client, "config"):
             cfg = self.client.config
             payload: dict[str, Any] = {
@@ -370,6 +404,8 @@ class LLMJudge:
             is_answerable=is_answerable,
             gold_result_preview=gold_result_preview,
             extra_context=extra_context,
+            rubric_spec=self.rubric_spec,
+            include_confidence=self.include_confidence,
         )
 
         raw, pt, ct, lat = self._call(messages)
@@ -381,6 +417,7 @@ class LLMJudge:
             sc = _parse_int_field(obj, "sql_correctness")
             cq = _parse_int_field(obj, "conclusion_quality")
             verdict = str(obj.get("brief_verdict", "")).strip()
+            confidence = _parse_confidence(obj)
             rubric_score = RubricScore(
                 task_id=task_id,
                 analysis_reasoning=ar,
@@ -389,7 +426,7 @@ class LLMJudge:
                 cot_reasoning=cot,
                 raw_json=obj,
             )
-            rubric_score._recompute()
+            rubric_score._recompute(self.rubric_spec)
             return PointwiseResult(
                 task_id=task_id,
                 model_judged=model_judged,
@@ -398,6 +435,7 @@ class LLMJudge:
                 cot_text=cot,
                 raw_response=raw,
                 brief_verdict=verdict,
+                confidence=confidence,
                 prompt_tokens=pt,
                 completion_tokens=ct,
                 latency_ms=lat,
@@ -442,6 +480,7 @@ class LLMJudge:
             gold_result_preview=gold_result_preview,
             label_a="A",
             label_b="B",
+            rubric_spec=self.rubric_spec,
         )
         raw, pt, ct, lat = self._call(messages)
         cot = _extract_cot(raw)

@@ -94,6 +94,11 @@ export interface VerifiedAnswer {
 }
 
 export interface AuditReceipt {
+  receipt_id?: string;
+  run_id?: string;
+  trace_id?: string;
+  task_id?: string;
+  candidates_summary?: Array<Record<string, unknown>>;
   parsed: boolean | null;
   scope: {
     tables?: string[];
@@ -241,6 +246,17 @@ export interface TurnRecord {
   ambiguities: string[];
   stale_warning: string | null;
   trace: Record<string, unknown>;
+  trace_id?: string | null;
+  receipt_id?: string | null;
+  candidates?: Array<Record<string, unknown>>;
+  route?: {
+    decision: "AUTO_DELIVER" | "NEEDS_HUMAN_REVIEW" | "STOP_WITH_DATA_GAP";
+    votes: number;
+    total: number;
+    threshold: number;
+    winner: number | null;
+    top2: number[];
+  } | null;
 }
 
 export interface ConversationState {
