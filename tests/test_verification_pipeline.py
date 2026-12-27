@@ -326,7 +326,9 @@ def test_analyze_question_enforces_finalize_delivery_downgrade_and_escalation_ch
     ])
 
     # Primary naive fanout is downgraded GREEN -> YELLOW by VerificationPipeline.finalize_delivery(),
-    # triggers escalation, and escalation receipt carries receipt_id + checks + L4 prose grounding!
+    # triggers escalation, and escalation receipt becomes the final delivered receipt across
+    # return payload, run_summary.json, and trace.jsonl while preserving primary_receipt_id!
+    trace_root = tmp_path / "traces"
     out = analyze_question(
         ws,
         primary_client,
@@ -335,12 +337,48 @@ def test_analyze_question_enforces_finalize_delivery_downgrade_and_escalation_ch
         threshold=1,
         escalate_client=expert_client,
         enable_l2_repair=False,
+        trace_root=trace_root,
     )
     assert out["route"]["decision"] == YELLOW
     assert "multi_detail_join_fanout" in out["route"].get("downgraded_by", [])
-    assert any(c["check_id"] == "answer_prose_grounding" and c["level"] == "L4_DELIVERY" for c in out["receipt"]["checks"])
+    assert out["primary_receipt"]["confidence"]["decision"] == YELLOW
+    assert out["primary_receipt_id"] == out["primary_receipt"]["receipt_id"]
+    assert any(
+        c["check_id"] == "answer_prose_grounding" and c["level"] == "L4_DELIVERY"
+        for c in out["primary_receipt"]["checks"]
+    )
     assert out["delivery"] == {"source": "escalation", "decision": GREEN}
     esc = out["escalation"]
     assert esc["receipt_id"] and esc["receipt"]["receipt_id"] == esc["receipt_id"]
-    assert any(c["check_id"] == "answer_prose_grounding" for c in esc["receipt"]["checks"])
+    assert out["escalation_receipt_id"] == esc["receipt_id"]
+    assert out["final_receipt_id"] == esc["receipt_id"]
+    assert out["receipt_id"] == out["final_receipt_id"]
+    assert out["receipt_id"] != out["primary_receipt_id"]
+    assert out["receipt"]["receipt_id"] == esc["receipt_id"]
+    assert out["receipt"]["confidence"]["decision"] == GREEN
+    assert any(
+        c["check_id"] == "answer_prose_grounding" and c["level"] == "L4_DELIVERY"
+        for c in out["receipt"]["checks"]
+    )
     assert out["answer"]["key_values"] == {"total_price": 30.0, "total_paid": 30.0}
+
+    # Verify persisted run_summary.json and trace.jsonl point to the escalation final_receipt_id
+    import json
+    from veriagent.core.trace import load_trace
+
+    summary = json.loads(Path(out["summary_path"]).read_text(encoding="utf-8"))
+    assert summary["status"] == GREEN
+    assert summary["receipt_id"] == out["final_receipt_id"]
+    events = load_trace(Path(out["trace_path"]))
+    esc_start = [e for e in events if e.event_type == "escalation_started"]
+    esc_done = [e for e in events if e.event_type == "escalation_completed"]
+    rcp_ev = [e for e in events if e.event_type == "receipt_issued"]
+    assert len(esc_start) == 1 and esc_start[0].data["primary_receipt_id"] == out["primary_receipt_id"]
+    assert len(esc_done) == 1 and esc_done[0].data["escalation_receipt_id"] == out["escalation_receipt_id"]
+    assert len(rcp_ev) == 1
+    assert rcp_ev[0].data["receipt_id"] == out["final_receipt_id"]
+    assert rcp_ev[0].data["final_receipt_id"] == out["final_receipt_id"]
+    assert rcp_ev[0].data["primary_receipt_id"] == out["primary_receipt_id"]
+    assert rcp_ev[0].data["escalation_receipt_id"] == out["escalation_receipt_id"]
+    assert rcp_ev[0].data["source"] == "escalation"
+    assert rcp_ev[0].data["decision"] == GREEN

@@ -150,7 +150,7 @@ cd veriagent
 python3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev,studio]"
 
-# 1. 运行全部离线单元测试（356 项，覆盖 Kernel 沙箱/契约、Runtime 状态机、L1–L4 校验、评测/Holm-Bonferroni、Judge ECE 校准、AST-Diff 治理、6 门禁入池与 Studio）
+# 1. 运行全部离线单元测试（358 项，覆盖 Kernel 沙箱/契约、Runtime 状态机、L1–L4 校验、评测/Holm-Bonferroni、Judge ECE 校准、AST-Diff 治理、6 门禁入池与 Studio）
 .venv/bin/python -B -m pytest -c pytest.ini -q -p no:cacheprovider tests
 
 # 2. 运行自带小型 DuckDB 夹具的离线确定性恢复演示
@@ -205,7 +205,7 @@ veriagent/
 ├── reports/               # 精选公开实验报告与 v1/v2 双口径对账报告
 ├── assets/                # 论文级实验可视化图表
 ├── docs/                  # Kernel+3-Plane 架构说明、冻结模块清单、Post-training 复盘与 Harness v3 手册
-└── tests/                 # 356 项离线单元测试与架构边界静态校验（GitHub Actions 持续验证）
+└── tests/                 # 358 项离线单元测试与架构边界静态校验（GitHub Actions 持续验证）
 ```
 
 ### 延伸阅读

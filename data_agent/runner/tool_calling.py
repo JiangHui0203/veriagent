@@ -5,6 +5,7 @@ import json
 import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Optional
 
 from jsonschema import Draft202012Validator
 from mcp.types import Tool
@@ -133,11 +134,28 @@ class ToolCallingRunner:
         self.max_turns = max_turns
         self.enable_rag = enable_rag
 
-    def run(self, *, run_id: str, task_id: str, question: str) -> AgentRunResult:
-        writer = TraceWriter(output_root=self.trace_root, run_id=run_id, task_id=task_id,
-                             model=self.client.model, execution_backend="tool_calling")
-        writer.emit(event_type="run_started", status="STARTED", summary=question,
-                    data={"agent_mode": "tool_calling", "max_turns": self.max_turns})
+    def run(
+        self,
+        *,
+        run_id: str,
+        task_id: str,
+        question: str,
+        trace_id: Optional[str] = None,
+    ) -> AgentRunResult:
+        writer = TraceWriter(
+            output_root=self.trace_root,
+            run_id=run_id,
+            task_id=task_id,
+            model=self.client.model,
+            execution_backend="tool_calling",
+            trace_id=trace_id,
+        )
+        writer.emit(
+            event_type="run_started",
+            status="STARTED",
+            summary=question,
+            data={"agent_mode": "tool_calling", "max_turns": self.max_turns, "trace_id": writer.trace_id},
+        )
         try:
             status, answer = asyncio.run(self._run(question, writer))
         except Exception as exc:
@@ -145,8 +163,16 @@ class ToolCallingRunner:
         writer.emit(event_type="run_failed" if status == "FAILED" else "run_finished",
                     status=status, summary=status, data=answer)
         writer.finalize(status=status, final_answer=answer)
-        return AgentRunResult(run_id, task_id, self.client.model, status, answer,
-                              writer.trace_path, writer.summary_path)
+        return AgentRunResult(
+            run_id,
+            task_id,
+            self.client.model,
+            status,
+            answer,
+            writer.trace_path,
+            writer.summary_path,
+            trace_id=writer.trace_id,
+        )
 
     async def _run(self, question, writer):
         messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": question}]

@@ -40,6 +40,7 @@ class AgentRunResult:
     final_answer: dict[str, Any]
     trace_path: Path
     summary_path: Path
+    trace_id: Optional[str] = None
 
 
 @dataclass
@@ -369,6 +370,7 @@ class DataAgentRunner:
             final_answer=final_answer,
             trace_path=writer.trace_path,
             summary_path=writer.summary_path,
+            trace_id=writer.trace_id,
         )
 
     def _safe_stop(
@@ -426,6 +428,7 @@ class DataAgentRunner:
             final_answer=final_answer,
             trace_path=writer.trace_path,
             summary_path=writer.summary_path,
+            trace_id=writer.trace_id,
         )
 
     def run(
@@ -436,6 +439,7 @@ class DataAgentRunner:
         question: str,
         cross_check_sql: Optional[str] = None,
         analysis_replay: Optional[dict[str, Any]] = None,
+        trace_id: Optional[str] = None,
     ) -> AgentRunResult:
         writer = TraceWriter(
             output_root=self.trace_root,
@@ -443,6 +447,7 @@ class DataAgentRunner:
             task_id=task_id,
             model=self.model,
             execution_backend=self.execution_backend,
+            trace_id=trace_id,
         )
         writer.model_budget = RequestBudget(self.max_model_requests, parent=self.experiment_budget)
         writer.emit(
@@ -453,6 +458,7 @@ class DataAgentRunner:
             data={
                 "run_id": run_id,
                 "task_id": task_id,
+                "trace_id": writer.trace_id,
                 "model": self.model,
                 "execution_backend": self.execution_backend,
                 "status": "RUNNING",
@@ -1015,4 +1021,5 @@ class DataAgentRunner:
             final_answer=final_answer,
             trace_path=writer.trace_path,
             summary_path=writer.summary_path,
+            trace_id=writer.trace_id,
         )}

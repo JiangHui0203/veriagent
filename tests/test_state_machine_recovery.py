@@ -230,3 +230,164 @@ def test_workspace_tool_registry_permissions_and_mcp_workspace_cli(tmp_path: Pat
             assert reply.structuredContent["rows"] == [[100]]
 
     asyncio.run(_exercise_stdio())
+
+
+def test_agent_runtime_cross_mode_contract_consistency(tmp_path: Path):
+    """All 3 execution modes honor task_id/run_id/trace_id, write_trace=False, and state transitions."""
+    import json
+
+    ws_dir = tmp_path / "ws"
+    mgr = WorkspaceManager(root_dir=ws_dir)
+    orders = tmp_path / "orders.csv"
+    orders.write_text("order_id,order_status,order_purchase_timestamp\no1,delivered,2018-01-01\no2,delivered,2018-01-02\n", encoding="utf-8")
+    ws, _ = mgr.create_from_files("cross_mode", [orders])
+    custom_traces = tmp_path / "traces"
+    runtime = AgentRuntime(workspace_manager=mgr, trace_root=custom_traces)
+
+    # 1) voting_harness: write_trace=False leaves zero files; write_trace=True links exact trace_id + receipt_id
+    def _voting_client():
+        return _QueueClient(
+            [
+                {
+                    "status": "answerable",
+                    "analysis": "count orders",
+                    "needed_tables": ["orders"],
+                    "result_shape": "scalar",
+                    "target_columns": ["order_count"],
+                    "metric_ids": [],
+                    "refusal_reason": "",
+                },
+                {"sql": "SELECT COUNT(*) AS order_count FROM orders", "reason": "count rows"},
+                {"answer": "There are 2 orders.", "key_values": {"order_count": 2}, "limitations": []},
+            ]
+        )
+
+    c_vote = TaskContract(
+        task_id="T_CM_VOTE",
+        workspace_id="cross_mode",
+        question="How many orders?",
+        execution_mode="voting_harness",
+        n_samples=1,
+    )
+    out_vote_notrace = runtime.execute(
+        c_vote, _voting_client(), run_id="run_vote_nt", trace_id="trc_vote_nt", write_trace=False
+    )
+    assert out_vote_notrace.trace_path is None
+    assert out_vote_notrace.trace_id == "trc_vote_nt"
+    assert out_vote_notrace.receipt_id and out_vote_notrace.receipt_id == out_vote_notrace.receipt["receipt_id"]
+    assert out_vote_notrace.state_transitions and out_vote_notrace.state_transitions[-1]["to_state"] == "DELIVERED_GREEN"
+    assert not custom_traces.exists() and not list(ws.traces_dir.glob("*"))
+
+    out_vote_tr = runtime.execute(
+        c_vote, _voting_client(), run_id="run_vote_tr", trace_id="trc_vote_tr", write_trace=True
+    )
+    assert out_vote_tr.trace_path is not None and out_vote_tr.trace_path.is_file()
+    vote_events = load_trace(out_vote_tr.trace_path)
+    assert all(e.trace_id == "trc_vote_tr" for e in vote_events)
+    vote_summary = json.loads(Path(out_vote_tr.raw_output["summary_path"]).read_text(encoding="utf-8"))
+    assert vote_summary["trace_id"] == "trc_vote_tr"
+    assert vote_summary["receipt_id"] == out_vote_tr.receipt_id
+
+    # 2) fixed_stage: write_trace=False writes zero files; write_trace=True propagates exact trace_id
+    def _fixed_client():
+        return _QueueClient(
+            [
+                {
+                    "analysis": "count orders",
+                    "metrics": ["order_count"],
+                    "needed_tables": ["orders"],
+                },
+                {"sql": "SELECT COUNT(*) AS order_count FROM orders", "reason": "count rows"},
+                {"answer": "There are 2 orders.", "key_values": {"order_count": 2}, "limitations": []},
+            ]
+        )
+
+    c_fixed = TaskContract(
+        task_id="T_CM_FIXED",
+        workspace_id="cross_mode",
+        question="How many orders?",
+        execution_mode="fixed_stage",
+    )
+    before_files = set(custom_traces.rglob("*"))
+    out_fixed_notrace = runtime.execute(
+        c_fixed, _fixed_client(), run_id="run_fixed_nt", trace_id="trc_fixed_nt", write_trace=False
+    )
+    assert out_fixed_notrace.decision == "AUTO_DELIVER"
+    assert out_fixed_notrace.final_state == "DELIVERED_GREEN"
+    assert out_fixed_notrace.trace_id == "trc_fixed_nt"
+    assert out_fixed_notrace.trace_path is None
+    assert out_fixed_notrace.raw_output["summary_path"] is None
+    assert out_fixed_notrace.state_transitions[0]["from_state"] == "RECEIVED"
+    assert out_fixed_notrace.state_transitions[-1]["to_state"] == "DELIVERED_GREEN"
+    assert set(custom_traces.rglob("*")) == before_files
+    assert not list(ws.traces_dir.glob("*"))
+
+    out_fixed_tr = runtime.execute(
+        c_fixed, _fixed_client(), run_id="run_fixed_tr", trace_id="trc_fixed_tr", write_trace=True
+    )
+    assert out_fixed_tr.trace_path is not None and out_fixed_tr.trace_path.is_file()
+    fixed_events = load_trace(out_fixed_tr.trace_path)
+    assert all(e.trace_id == "trc_fixed_tr" for e in fixed_events)
+    fixed_summary = json.loads(Path(out_fixed_tr.raw_output["summary_path"]).read_text(encoding="utf-8"))
+    assert fixed_summary["trace_id"] == "trc_fixed_tr"
+    assert fixed_summary["run_id"] == "run_fixed_tr"
+
+    # 3) tool_loop: write_trace=False writes zero files; write_trace=True propagates exact trace_id
+    def _tool_client():
+        replies = iter(
+            [
+                {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": "call_1",
+                            "type": "function",
+                            "function": {
+                                "name": "execute_readonly_sql",
+                                "arguments": json.dumps({"sql": "SELECT COUNT(*) AS order_count FROM orders"}),
+                            },
+                        }
+                    ],
+                },
+                {"role": "assistant", "content": "There are 2 orders."},
+            ]
+        )
+
+        def transport(url, payload, headers, timeout):
+            return {
+                "model": "scripted-tool",
+                "choices": [{"message": next(replies)}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+            }
+
+        return LLMClient(LLMConfig("http://localhost", "EMPTY", "scripted-tool"), transport=transport)
+
+    c_tool = TaskContract(
+        task_id="T_CM_TOOL",
+        workspace_id="cross_mode",
+        question="How many orders?",
+        execution_mode="tool_loop",
+    )
+    before_tool_files = set(custom_traces.rglob("*"))
+    out_tool_notrace = runtime.execute(
+        c_tool, _tool_client(), run_id="run_tool_nt", trace_id="trc_tool_nt", write_trace=False
+    )
+    assert out_tool_notrace.decision == "AUTO_DELIVER"
+    assert out_tool_notrace.final_state == "DELIVERED_GREEN"
+    assert out_tool_notrace.trace_id == "trc_tool_nt"
+    assert out_tool_notrace.trace_path is None
+    assert out_tool_notrace.raw_output["summary_path"] is None
+    assert out_tool_notrace.state_transitions[-1]["to_state"] == "DELIVERED_GREEN"
+    assert set(custom_traces.rglob("*")) == before_tool_files
+    assert not list(ws.traces_dir.glob("*"))
+
+    out_tool_tr = runtime.execute(
+        c_tool, _tool_client(), run_id="run_tool_tr", trace_id="trc_tool_tr", write_trace=True
+    )
+    assert out_tool_tr.trace_path is not None and out_tool_tr.trace_path.is_file()
+    tool_events = load_trace(out_tool_tr.trace_path)
+    assert all(e.trace_id == "trc_tool_tr" for e in tool_events)
+    tool_summary = json.loads(Path(out_tool_tr.raw_output["summary_path"]).read_text(encoding="utf-8"))
+    assert tool_summary["trace_id"] == "trc_tool_tr"
+    assert tool_summary["run_id"] == "run_tool_tr"

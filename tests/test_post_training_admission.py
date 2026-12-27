@@ -206,6 +206,140 @@ def test_post_training_runner_blocks_offpolicy_dpo_and_plans_clean_run(tmp_path:
     assert rec is not None and rec.promotion_decision == "REJECTED"
 
 
+def test_evaluate_and_gate_enforces_admission_provenance_lock(tmp_path: Path):
+    """Promotion is blocked unless pre-training admission passed and DatasetManifest + SHA-256 remain intact."""
+    db = _make_mini_db(tmp_path / "mini.duckdb")
+    guard = _make_guard()
+
+    # Build strong candidate regression dirs (+8 fixed, 0 regressed)
+    base_dir = tmp_path / "eval_base"
+    cand_dir = tmp_path / "eval_cand"
+    base_dir.mkdir()
+    cand_dir.mkdir()
+
+    def _eval_row(tid: str, ok: bool, model: str) -> str:
+        return json.dumps(
+            {
+                "task_id": tid,
+                "run_id": f"{tid}_r01",
+                "model": model,
+                "category": "time_window",
+                "difficulty": "medium",
+                "is_answerable": True,
+                "e2e_pass": ok,
+                "failure_mode": "correct" if ok else "scope_error",
+                "exec_ok": True,
+                "refusal_triggered": False,
+                "prompt_tokens": 100,
+                "completion_tokens": 50,
+                "latency_ms": 100.0,
+            }
+        )
+
+    (base_dir / "trace.jsonl").write_text(
+        "\n".join(_eval_row(f"T{i}", i < 2, "base") for i in range(10)) + "\n", encoding="utf-8"
+    )
+    (cand_dir / "trace.jsonl").write_text(
+        "\n".join(_eval_row(f"T{i}", True, "cand") for i in range(10)) + "\n", encoding="utf-8"
+    )
+
+    ds_dir = tmp_path / "sft_ds"
+    ds_dir.mkdir()
+    clean_rows = [
+        _sft_row(
+            "Compute total delivered amount across synthetic orders P1",
+            "SELECT SUM(amount) AS total_amount FROM orders WHERE status = 'delivered'",
+        ),
+        _sft_row(
+            "Count distinct synthetic order identifiers for delivered rows P2",
+            "SELECT COUNT(DISTINCT order_id) AS cnt FROM orders WHERE status = 'delivered'",
+        ),
+    ]
+    ds_file = ds_dir / "sft_train.json"
+    ds_file.write_text(json.dumps(clean_rows, ensure_ascii=False), encoding="utf-8")
+
+    reg = ExperimentRegistry(tmp_path / "exp_reg.jsonl")
+
+    # 1) Skipped run_admission(): even with +8/0 regression improvement -> REJECTED
+    spec_skip = TrainingSpec(
+        experiment_id="exp_skip_admission",
+        kind="sft",
+        parent_baseline_id="base",
+        dataset_dir=str(ds_dir),
+        database_path=str(db),
+        output_dir=str(tmp_path / "out_skip"),
+    )
+    rec_skip = PostTrainingRunner(spec_skip, registry=reg).evaluate_and_gate(base_dir, cand_dir)
+    assert rec_skip.promotion_decision == "REJECTED"
+    assert rec_skip.regression_summary["provenance_verified"] is False
+    assert any("not registered" in v for v in rec_skip.regression_summary["provenance_violations"])
+
+    # 2) Failed run_admission() (e.g. off-policy DPO): cannot be promoted later even if eval improves
+    dpo_dir = tmp_path / "dpo_bad_ds"
+    dpo_dir.mkdir()
+    bad_dpo = [
+        _dpo_row(f"Off-policy query {i}", f"SELECT SUM(amount) + {i} FROM orders", f"SELECT COUNT(*) + {i} FROM orders", negative_source="base")
+        for i in range(4)
+    ]
+    (dpo_dir / "dpo_train.json").write_text(json.dumps(bad_dpo), encoding="utf-8")
+    spec_bad_dpo = TrainingSpec(
+        experiment_id="exp_failed_dpo",
+        kind="dpo",
+        parent_baseline_id="base",
+        dataset_dir=str(dpo_dir),
+        database_path=str(db),
+        output_dir=str(tmp_path / "out_bad_dpo"),
+        min_on_policy_ratio=0.50,
+    )
+    runner_bad_dpo = PostTrainingRunner(spec_bad_dpo, registry=reg)
+    with pytest.raises(AdmissionGateError):
+        runner_bad_dpo.run_admission(contamination_guard=guard)
+    rec_bad_dpo = runner_bad_dpo.evaluate_and_gate(base_dir, cand_dir)
+    assert rec_bad_dpo.promotion_decision == "REJECTED"
+    assert rec_bad_dpo.regression_summary["provenance_verified"] is False
+    assert any("previously REJECTED" in v for v in rec_bad_dpo.regression_summary["provenance_violations"])
+
+    # 3) Clean run_admission() followed by dataset tampering on disk -> REJECTED
+    tamper_dir = tmp_path / "sft_tamper_ds"
+    tamper_dir.mkdir()
+    tamper_file = tamper_dir / "sft_train.json"
+    tamper_file.write_text(json.dumps(clean_rows, ensure_ascii=False), encoding="utf-8")
+    spec_tamper = TrainingSpec(
+        experiment_id="exp_tampered_sft",
+        kind="sft",
+        parent_baseline_id="base",
+        dataset_dir=str(tamper_dir),
+        database_path=str(db),
+        output_dir=str(tmp_path / "out_tamper"),
+    )
+    runner_tamper = PostTrainingRunner(spec_tamper, registry=reg)
+    runner_tamper.run_admission(contamination_guard=guard)
+    # Tamper dataset file after admission
+    tamper_file.write_text(json.dumps(clean_rows + [_sft_row("Injected row", "SELECT 1")], ensure_ascii=False), encoding="utf-8")
+    rec_tamper = runner_tamper.evaluate_and_gate(base_dir, cand_dir)
+    assert rec_tamper.promotion_decision == "REJECTED"
+    assert rec_tamper.regression_summary["provenance_verified"] is False
+    assert any("modified after admission" in v for v in rec_tamper.regression_summary["provenance_violations"])
+
+    # 4) Clean run_admission() + intact manifest + passing regression -> PROMOTED!
+    spec_ok = TrainingSpec(
+        experiment_id="exp_verified_sft",
+        kind="sft",
+        parent_baseline_id="base",
+        dataset_dir=str(ds_dir),
+        database_path=str(db),
+        output_dir=str(tmp_path / "out_ok"),
+    )
+    runner_ok = PostTrainingRunner(spec_ok, registry=reg)
+    manifest_ok, report_ok = runner_ok.run_admission(contamination_guard=guard)
+    assert report_ok.admitted is True
+    rec_ok = runner_ok.evaluate_and_gate(base_dir, cand_dir)
+    assert rec_ok.promotion_decision == "PROMOTED"
+    assert rec_ok.regression_summary["provenance_verified"] is True
+    assert rec_ok.regression_summary["provenance"]["manifest_dataset_id"] == manifest_ok.dataset_id
+    assert rec_ok.dataset_id == manifest_ok.dataset_id
+
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _TRAIN_V2 = _REPO_ROOT / "results/post_training/train_v2"
 

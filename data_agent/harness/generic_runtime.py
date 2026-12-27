@@ -653,7 +653,7 @@ def analyze_question(
     by_id = {c["sample"]: c for c in candidates}
     candidates_summary = [summarize_candidate(c) for c in candidates]
 
-    route, receipt, receipt_markdown, verification_check_objs = verifier.finalize_delivery(
+    route, primary_receipt, primary_receipt_markdown, verification_check_objs = verifier.finalize_delivery(
         candidates,
         threshold=vote_threshold,
         resolved_metrics=resolved_metric_specs or None,
@@ -663,7 +663,7 @@ def analyze_question(
         versions=versions,
         candidates_summary=candidates_summary,
     )
-    receipt_id = receipt["receipt_id"]
+    primary_receipt_id = primary_receipt["receipt_id"]
     top = [by_id[i] for i in route["top2"]]
     primary = by_id[route["winner"]] if route["winner"] else (top or candidates)[0]
 
@@ -675,6 +675,7 @@ def analyze_question(
             status="error" if failed_checks else "success",
             summary=f"VerificationPipeline completed ({len(verification_check_objs)} checks, {len(failed_checks)} failed).",
             data={
+                "receipt_id": primary_receipt_id,
                 "checks": [c.to_dict() for c in verification_check_objs],
                 "downgraded_by": route.get("downgraded_by", []),
             },
@@ -687,9 +688,27 @@ def analyze_question(
     delivery: dict[str, Any] = {"source": "primary", "decision": route["decision"]}
     answer = primary.get("answer") if route["decision"] == GREEN else None
     escalation = None
+    escalation_receipt_id: Optional[str] = None
+    final_receipt = primary_receipt
+    final_receipt_id = primary_receipt_id
+    final_receipt_markdown = primary_receipt_markdown
+    final_votes = route["votes"]
+    final_total = len(candidates)
 
     if escalate_client is not None and route["decision"] == YELLOW:
-        emit("escalation_start", {"candidates": route["top2"]})
+        emit("escalation_start", {"candidates": route["top2"], "primary_receipt_id": primary_receipt_id})
+        if trace_writer is not None:
+            trace_writer.emit(
+                event_type="escalation_started",
+                step=n_samples + 1,
+                status="info",
+                summary=f"Escalating YELLOW primary receipt {primary_receipt_id} to expert model.",
+                data={
+                    "primary_receipt_id": primary_receipt_id,
+                    "candidates": route["top2"],
+                    "downgraded_by": route.get("downgraded_by", []),
+                },
+            )
         handoff = [
             {
                 "sql": c.get("sql"),
@@ -713,7 +732,7 @@ def analyze_question(
                 if res_m.ok and isinstance(res_m.result, dict):
                     expert_metrics.append(res_m.result)
                     seen_mids.add(mid)
-        reviewed, esc_receipt, esc_markdown, _ = verifier.finalize_delivery(
+        reviewed, esc_receipt, esc_markdown, esc_checks = verifier.finalize_delivery(
             [expert],
             threshold=1,
             resolved_metrics=expert_metrics or None,
@@ -723,16 +742,44 @@ def analyze_question(
             versions=versions,
             candidates_summary=[summarize_candidate(expert)],
         )
+        escalation_receipt_id = esc_receipt["receipt_id"]
+        final_receipt = esc_receipt
+        final_receipt_id = escalation_receipt_id
+        final_receipt_markdown = esc_markdown
+        final_votes = reviewed["votes"]
+        final_total = 1
         delivery = {"source": "escalation", "decision": reviewed["decision"]}
         answer = expert.get("answer") if reviewed["decision"] == GREEN else None
         escalation = {
             "candidate": expert,
             "route": reviewed,
-            "receipt_id": esc_receipt["receipt_id"],
+            "receipt_id": escalation_receipt_id,
             "receipt": esc_receipt,
             "receipt_markdown": esc_markdown,
         }
-        emit("escalation_done", {"decision": reviewed["decision"]})
+        if trace_writer is not None:
+            esc_failed = [c.check_id for c in esc_checks if c.status == "FAIL"]
+            trace_writer.emit(
+                event_type="escalation_completed",
+                step=n_samples + 1,
+                status="success" if reviewed["decision"] == GREEN else "warning",
+                summary=f"Escalation finished with decision {reviewed['decision']} ({escalation_receipt_id}).",
+                data={
+                    "primary_receipt_id": primary_receipt_id,
+                    "escalation_receipt_id": escalation_receipt_id,
+                    "decision": reviewed["decision"],
+                    "failed_checks": esc_failed,
+                    "downgraded_by": reviewed.get("downgraded_by", []),
+                },
+            )
+        emit(
+            "escalation_done",
+            {
+                "decision": reviewed["decision"],
+                "primary_receipt_id": primary_receipt_id,
+                "escalation_receipt_id": escalation_receipt_id,
+            },
+        )
 
     terminal_state = (
         AgentState.DELIVERED_GREEN
@@ -742,7 +789,7 @@ def analyze_question(
     tracker.transition(
         terminal_state,
         trigger="delivery_decided",
-        reason=f"source={delivery['source']} votes={route['votes']}/{len(candidates)}",
+        reason=f"source={delivery['source']} votes={final_votes}/{final_total}",
         step=n_samples + 1,
     )
 
@@ -751,12 +798,16 @@ def analyze_question(
             event_type="receipt_issued",
             step=n_samples + 1,
             status="success" if delivery["decision"] != YELLOW else "warning",
-            summary=f"Issued audit receipt {receipt_id} ({delivery['decision']}).",
+            summary=f"Issued audit receipt {final_receipt_id} ({delivery['decision']}).",
             data={
-                "receipt_id": receipt_id,
+                "receipt_id": final_receipt_id,
+                "final_receipt_id": final_receipt_id,
+                "primary_receipt_id": primary_receipt_id,
+                "escalation_receipt_id": escalation_receipt_id,
+                "source": delivery["source"],
                 "decision": delivery["decision"],
-                "votes": route["votes"],
-                "total": len(candidates),
+                "votes": final_votes,
+                "total": final_total,
             },
         )
         trace_writer.emit(
@@ -764,25 +815,33 @@ def analyze_question(
             step=n_samples + 1,
             status="success" if delivery["decision"] == GREEN else "stopped",
             summary=f"Finished with decision {delivery['decision']}.",
-            data={"decision": delivery["decision"]},
+            data={
+                "decision": delivery["decision"],
+                "source": delivery["source"],
+                "final_receipt_id": final_receipt_id,
+            },
         )
         trace_writer.finalize(
             status=delivery["decision"],
             final_answer=answer or {"answer": "", "key_values": {}, "limitations": []},
-            receipt_id=receipt_id,
+            receipt_id=final_receipt_id,
         )
 
     output: dict[str, Any] = {
         "workspace_id": workspace.workspace_id,
         "run_id": effective_run_id,
         "trace_id": effective_trace_id,
-        "receipt_id": receipt_id,
+        "receipt_id": final_receipt_id,
+        "final_receipt_id": final_receipt_id,
+        "primary_receipt_id": primary_receipt_id,
+        "escalation_receipt_id": escalation_receipt_id,
         "question": question,
         "route": route,
         "delivery": delivery,
         "answer": answer,
-        "receipt": receipt,
-        "receipt_markdown": receipt_markdown,
+        "receipt": final_receipt,
+        "primary_receipt": primary_receipt,
+        "receipt_markdown": final_receipt_markdown,
         "candidates": candidates,
         "candidates_summary": candidates_summary,
         "state_transitions": [asdict(t) for t in tracker.history],
@@ -796,11 +855,15 @@ def analyze_question(
         "completed",
         {
             "decision": delivery["decision"],
-            "votes": route["votes"],
-            "total": n_samples,
+            "source": delivery["source"],
+            "votes": final_votes,
+            "total": final_total,
             "run_id": effective_run_id,
             "trace_id": effective_trace_id,
-            "receipt_id": receipt_id,
+            "receipt_id": final_receipt_id,
+            "final_receipt_id": final_receipt_id,
+            "primary_receipt_id": primary_receipt_id,
+            "escalation_receipt_id": escalation_receipt_id,
         },
     )
     return output

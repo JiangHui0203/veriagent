@@ -9,6 +9,7 @@ Closes the full Plane 3 loop:
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+import json
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -16,8 +17,13 @@ import yaml
 
 from ..core.contamination import MultiBenchmarkContaminationGuard
 from ..core.contracts import DatasetManifest, ExperimentRecord
+from ..core.hashing import file_sha256
 from ..core.ids import new_experiment_id
-from ..evaluation.regression_report import apply_holm_bonferroni, compare_runs
+from ..evaluation.regression_report import (
+    apply_holm_bonferroni,
+    compare_runs,
+    evaluate_regression_gate,
+)
 from ..governance.experiment_registry import ExperimentRegistry
 from .admission import AdmissionReport, admit_dataset
 
@@ -210,6 +216,102 @@ class PostTrainingRunner:
             },
         ]
 
+    def resolved_manifest_file(self) -> Path:
+        return Path(self.spec.output_dir) / f"{self.spec.experiment_id}_{self.spec.kind}_manifest.json"
+
+    def _verify_admission_provenance(
+        self,
+        reg: ExperimentRegistry,
+        *,
+        manifest_path: Optional[Path] = None,
+    ) -> tuple[bool, list[str], dict[str, Any]]:
+        """Verify that this experiment passed pre-training admission with an intact DatasetManifest."""
+        violations: list[str] = []
+        existing = reg.get(self.spec.experiment_id)
+        mpath = Path(manifest_path) if manifest_path is not None else self.resolved_manifest_file()
+        dataset_file = self.spec.resolved_dataset_file()
+        expected_kind = "train_dpo" if self.spec.kind == "dpo" else "train_sft"
+
+        meta: dict[str, Any] = {
+            "manifest_path": str(mpath),
+            "dataset_file": str(dataset_file),
+            "expected_dataset_kind": expected_kind,
+            "record_found": existing is not None,
+        }
+
+        if existing is None:
+            violations.append(
+                f"Experiment {self.spec.experiment_id!r} was not registered via pre-training run_admission()."
+            )
+        else:
+            meta["record_dataset_id"] = existing.dataset_id
+            meta["record_artifact_sha256"] = existing.artifact_sha256
+            meta["prior_decision"] = existing.promotion_decision
+            if existing.promotion_decision == "REJECTED":
+                violations.append(
+                    f"Experiment {self.spec.experiment_id!r} was previously REJECTED before evaluation."
+                )
+            if not existing.dataset_id:
+                violations.append(
+                    f"Experiment {self.spec.experiment_id!r} is missing dataset_id from pre-training admission."
+                )
+            if not existing.artifact_sha256:
+                violations.append(
+                    f"Experiment {self.spec.experiment_id!r} is missing dataset artifact_sha256 from pre-training admission."
+                )
+
+        if not mpath.is_file():
+            violations.append(f"Admission DatasetManifest not found at {mpath}.")
+            return False, violations, meta
+
+        try:
+            manifest = DatasetManifest.from_dict(json.loads(mpath.read_text(encoding="utf-8")))
+        except Exception as exc:
+            violations.append(f"Failed to parse DatasetManifest at {mpath}: {exc}")
+            return False, violations, meta
+
+        meta["manifest_dataset_id"] = manifest.dataset_id
+        meta["manifest_dataset_kind"] = manifest.dataset_kind
+        meta["manifest_admitted"] = bool(manifest.admission_gates.get("admitted"))
+
+        if manifest.admission_gates.get("admitted") is not True:
+            violations.append(
+                f"DatasetManifest {manifest.dataset_id} did not pass admission gates "
+                f"(failed={manifest.admission_gates.get('failed_gates')})."
+            )
+        if manifest.dataset_kind != expected_kind:
+            violations.append(
+                f"DatasetManifest kind mismatch: expected {expected_kind!r}, got {manifest.dataset_kind!r}."
+            )
+        if existing is not None and existing.dataset_id and manifest.dataset_id != existing.dataset_id:
+            violations.append(
+                f"DatasetManifest dataset_id ({manifest.dataset_id}) does not match "
+                f"ExperimentRecord ({existing.dataset_id})."
+            )
+
+        manifest_sha = manifest.files.get(dataset_file.name, "")
+        meta["manifest_dataset_sha256"] = manifest_sha
+        if not manifest_sha:
+            violations.append(
+                f"DatasetManifest files does not record checksum for {dataset_file.name!r}."
+            )
+        elif existing is not None and existing.artifact_sha256 and manifest_sha != existing.artifact_sha256:
+            violations.append(
+                f"DatasetManifest SHA-256 ({manifest_sha[:12]}) does not match "
+                f"ExperimentRecord artifact_sha256 ({existing.artifact_sha256[:12]})."
+            )
+
+        if dataset_file.is_file() and manifest_sha:
+            actual_sha = file_sha256(dataset_file)
+            meta["disk_dataset_sha256"] = actual_sha
+            if actual_sha != manifest_sha:
+                violations.append(
+                    f"Dataset file {dataset_file.name!r} was modified after admission "
+                    f"(disk={actual_sha[:12]} != manifest={manifest_sha[:12]})."
+                )
+
+        return len(violations) == 0, violations, meta
+
     def evaluate_and_gate(
         self,
         baseline_run_dir: Path,
@@ -217,23 +319,24 @@ class PostTrainingRunner:
         *,
         catalog_dir: Optional[Path] = None,
         registry: Optional[ExperimentRegistry] = None,
+        manifest_path: Optional[Path] = None,
+        require_admission_pass: Optional[bool] = None,
     ) -> ExperimentRecord:
-        """Compare candidate vs baseline runs and record PROMOTED / REJECTED in ExperimentRegistry."""
+        """Compare candidate vs baseline runs and record PROMOTED / REJECTED in ExperimentRegistry.
+
+        When admission enforcement is enabled (default: ``spec.require_admission_pass``),
+        promotion requires verified pre-training admission provenance and an intact
+        ``DatasetManifest`` matching the registered experiment's ``dataset_id`` and SHA-256.
+        """
         reg = registry or self.registry
         if reg is None:
             raise ValueError("ExperimentRegistry is required for evaluate_and_gate()")
 
-        if reg.get(self.spec.experiment_id) is None:
-            reg.register(
-                ExperimentRecord(
-                    experiment_id=self.spec.experiment_id,
-                    kind=self.spec.kind,
-                    parent_baseline_id=self.spec.parent_baseline_id,
-                    target_bad_case_clusters=self.spec.target_bad_case_clusters,
-                    eval_benchmark_id=self.spec.eval_benchmark_id,
-                    promotion_decision="PENDING",
-                )
-            )
+        enforce_admission = (
+            self.spec.require_admission_pass
+            if require_admission_pass is None
+            else bool(require_admission_pass)
+        )
 
         comp = compare_runs(
             Path(baseline_run_dir),
@@ -243,11 +346,81 @@ class PostTrainingRunner:
             catalog_dir=catalog_dir,
         )
         apply_holm_bonferroni([comp])
-        return reg.decide_promotion(
+
+        provenance_ok = True
+        provenance_violations: list[str] = []
+        provenance_meta: dict[str, Any] = {"enforced": enforce_admission}
+        if enforce_admission:
+            provenance_ok, provenance_violations, prov_details = self._verify_admission_provenance(
+                reg, manifest_path=manifest_path
+            )
+            provenance_meta.update(prov_details)
+
+        if reg.get(self.spec.experiment_id) is None:
+            reg.register(
+                ExperimentRecord(
+                    experiment_id=self.spec.experiment_id,
+                    kind=self.spec.kind,
+                    parent_baseline_id=self.spec.parent_baseline_id,
+                    target_bad_case_clusters=self.spec.target_bad_case_clusters,
+                    eval_benchmark_id=self.spec.eval_benchmark_id,
+                    promotion_decision="PENDING" if provenance_ok else "REJECTED",
+                )
+            )
+
+        if enforce_admission and not provenance_ok:
+            _, reg_violations = evaluate_regression_gate(
+                [comp],
+                max_regressed=self.spec.max_regressed,
+                min_net_gain=self.spec.min_net_gain,
+                max_e2e_drop=self.spec.max_e2e_drop,
+            )
+            mc = comp.mcnemar
+            if self.spec.require_holm_significant and not mc.get("holm_significant"):
+                reg_violations.append(
+                    f"Holm-Bonferroni adjusted McNemar p={mc.get('holm_p_value')} is not significant at alpha={mc.get('alpha')}"
+                )
+            summary = {
+                "baseline_model": comp.baseline_metrics.model,
+                "candidate_model": comp.optimized_metrics.model,
+                "baseline_e2e_pass_rate": comp.baseline_metrics.e2e_pass_rate,
+                "candidate_e2e_pass_rate": comp.optimized_metrics.e2e_pass_rate,
+                "e2e_delta_pp": round(
+                    (comp.optimized_metrics.e2e_pass_rate - comp.baseline_metrics.e2e_pass_rate) * 100.0,
+                    2,
+                ),
+                "fixed_count": len(comp.fixed),
+                "regressed_count": len(comp.regressed),
+                "net_fix_gain": comp.net_fix_gain,
+                "mcnemar": mc,
+                "bootstrap_ci": comp.bootstrap_ci,
+                "provenance_verified": False,
+                "provenance": provenance_meta,
+                "provenance_violations": provenance_violations,
+                "gate_passed": False,
+                "gate_violations": provenance_violations + reg_violations,
+            }
+            return reg.update_decision(
+                self.spec.experiment_id,
+                "REJECTED",
+                regression_summary=summary,
+                notes="Rejected by admission provenance gate: " + "; ".join(provenance_violations),
+            )
+
+        record = reg.decide_promotion(
             self.spec.experiment_id,
             comp,
             max_regressed=self.spec.max_regressed,
             min_net_gain=self.spec.min_net_gain,
             max_e2e_drop=self.spec.max_e2e_drop,
             require_holm_significant=self.spec.require_holm_significant,
+        )
+        enriched_summary = dict(record.regression_summary)
+        enriched_summary["provenance_verified"] = provenance_ok
+        enriched_summary["provenance"] = provenance_meta
+        return reg.update_decision(
+            self.spec.experiment_id,
+            record.promotion_decision,
+            regression_summary=enriched_summary,
+            notes=record.notes,
         )
