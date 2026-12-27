@@ -29,6 +29,9 @@ datasets/saas_revops/*
 !datasets/saas_revops/metrics.yaml
 !datasets/saas_revops/metrics.json
 !datasets/saas_revops/manifest.json
+!datasets/diagnostics_benchmark/
+datasets/diagnostics_benchmark/*
+!datasets/diagnostics_benchmark/diag_bench_v1.jsonl
 workspaces/
 
 # 前端依赖与构建产物

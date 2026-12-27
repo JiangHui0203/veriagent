@@ -30,6 +30,8 @@
 | **10. 第二业务数据集泛化** | 独立 B2B SaaS 库 `saas_revops_v1`（5 表 16,566 行 / 6 契约 / 24 题，纳入 7 集防污染隔离，严格 zero-shot） | 通用工程栈 0 修改即插即用（L2/L3 零误报）；`Base → SFT-v2 → RPO-v4` 零样本单路 E2E **`16.7% → 37.5% → 41.7%`**，`RPO-v4 n=1` 静默翻车压至 **`4.2%`**（L2/L3 零样本拦截 2 题），`n=3` 达 **`0.0%`** | [跨领域实证](reports/saas_revops_cross_domain_report.md) |
 | **11. 统一 Runtime 三模式** | 同一 `AgentRuntime` + `qwen3-8b-sft-v2` 在 Olist 88 题 `v2` 上横评 `fixed_stage` / `tool_loop`（真实 stdio MCP）/ `voting_harness` | `fixed_stage` 复现 **`53.4%`**（`2.8k tok`）；自主 `tool_loop` 发起 413 次 MCP 调用（`91.8%` 有效）但在 8B 上因缺阶段护栏跌至 `2.3%`（`0/18` 拒答、`6.0k tok`）；`voting_harness` 静默错降 61% | [三模式对照](reports/runtime_3modes_empirical_report.md) |
 | **12. Multi-Turn 实卡评测** | 独立 12 组对话 / 46 轮 / 30 项 DuckDB 确定性数值金标，`baseline_a` / `baseline_b` vs `ConversationEngine (proposed)` | 修复实卡 `IntentRoute` 容错后，`SFT-v2` 轮次 E2E 由 `21.7%`（无状态）/ `28.3%`（朴素拼接）跃升至 **`52.2%`**（意图 **`84.8%`**、无效 SQL 降 45.5 pp、无依据复用 **`0.0%`**） | [多轮实证](reports/multi_turn_live_empirical_report.md) |
+| **13. Stage A 业务接入与冷启动** | Harness v4 全量接线 API/多轮 + 前置 `AmbiguityDetector`（14 歧义 + 124 明确题）+ 雪花 Schema 冷启动 `MetricContract` 草案器 | 歧义澄清召回 **`14/14 (100%)`**、零误打扰 **`0/124 (0.0%)`**；冷启动指标草案实跑 L1/L2 验证通过 **`8/8 (SaaS)`** 与 **`6/6 (Olist)`** | [API 与工作流测试](tests/test_stage_a_business_onboarding.py) |
+| **14. Stage B 可验证归因工作流** | `DiagnosticWorkflow`（LMDI-I / Kitagawa-Mix + 零扇出下钻 + L1–L4 核验），跨领域 15 题基准（Olist 9 + SaaS 6）+ 48 路对抗幻觉压测 | 基线匹配 **`12/12`**、零残差主因子 **`12/12`**、Top-1 主因切片 **`12/12 (100%)`**、维度对账 **`25/25`**、越界 `RED` **`3/3`**、37 份步骤回执 **0 违规**、L4 对抗拦截 **`48/48 (100%)`**（护栏后幻觉 **`0.0%`**） | [Stage B 实证](reports/stage_b_diagnostic_attribution_report.md) |
 
 ---
 
@@ -165,7 +167,7 @@ cd veriagent
 python3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev,studio]"
 
-# 1. 运行全部离线单元测试（369 项，覆盖 Kernel 沙箱/契约、Runtime 状态机、L1–L4 校验与 Verifier-in-the-Loop 自修复、独立红灯门限、评测/Holm-Bonferroni、Judge ECE 校准、AST-Diff 50 题归因门禁、6 门禁入池、多轮对话与跨领域 SaaS 基准）
+# 1. 运行全部离线单元测试（381 项，覆盖 Kernel 沙箱/契约、Runtime 状态机、L1–L4 校验与 Verifier-in-the-Loop 自修复、独立红灯门限、前置歧义澄清与冷启动指标草案、What→Why 四步可验证归因、评测/Holm-Bonferroni、Judge ECE 校准、AST-Diff 50 题归因门禁、6 门禁入池、多轮对话与跨领域 SaaS 基准）
 .venv/bin/python -B -m pytest -c pytest.ini -q -p no:cacheprovider tests
 
 # 2. 运行自带小型 DuckDB 夹具的离线确定性恢复演示
@@ -202,8 +204,9 @@ veriagent/
 ├── data_agent/            # Plane 1：在线执行与独立可验证交付
 │   ├── runtime/           # AgentRuntime 状态机、RecoveryManager、ContextAssembler
 │   ├── verification/      # VerificationPipeline (L1–L4)、L2/L3 校验器、ConsensusRouter
-│   ├── conversation/      # 多轮意图路由、证据复用、会话持久化与变更追踪
-│   ├── workspace/         # 异构数据接入（CSV/XLSX/Parquet/DuckDB）、画像缓存与指标契约库
+│   ├── conversation/      # 多轮意图路由、前置歧义澄清、证据复用、会话持久化与变更追踪
+│   ├── diagnostics/       # What → Why 四步可验证归因引擎（LMDI-I / Kitagawa-Mix + 受控下钻 + L4 护栏）
+│   ├── workspace/         # 异构数据接入（CSV/XLSX/Parquet/DuckDB）、画像缓存、冷启动指标草案与指标契约库
 │   ├── harness/           # Harness v3：AST 审核回执、子进程基数探针、通用运行时与离线评测
 │   ├── runner/            # minimal_runner、原生 tool_calling 与增强末答（含多行/正文）校验
 │   ├── tools/             # ToolRegistry (版本/权限)、指标检索、只读 SQL 与关联检查
@@ -220,7 +223,7 @@ veriagent/
 ├── reports/               # 精选公开实验报告与 v1/v2 双口径对账报告
 ├── assets/                # 论文级实验可视化图表
 ├── docs/                  # Kernel+3-Plane 架构说明、冻结模块清单、Post-training 复盘与 Harness v3 手册
-└── tests/                 # 364 项离线单元测试与架构边界静态校验（GitHub Actions 持续验证）
+└── tests/                 # 381 项离线单元测试与架构边界静态校验（GitHub Actions 持续验证）
 ```
 
 ### 延伸阅读

@@ -12,6 +12,8 @@ from ...core.contracts import TaskContract
 from ...core.ids import new_run_id, new_trace_id
 from ...core.trace import UnifiedTraceWriter
 from ...core.versioning import VersionStamp, current_git_sha
+from ..diagnostics import DiagnosticWorkflow, parse_comparison_periods
+from ..harness.audit_receipt import render_markdown
 from ..harness.routing import GREEN, RED, YELLOW
 from ..runtime.engine import AgentRuntime
 from ..workspace import Workspace, WorkspaceManager
@@ -607,143 +609,251 @@ class ConversationEngine:
                 result_source = f"evidence_reuse:{ref_turn.turn_id}"
 
             else:
-                # Path 2 (recompute) or Path 3 (explain_verified) -> full deterministic Harness!
-                run_id = new_run_id()
-                analysis_question = standalone_question
+                # Path 3 (explain_verified) with two explicit comparison periods -> 4-Step DiagnosticWorkflow!
+                used_diagnostic_workflow = False
                 if execution_path == "explain_verified":
-                    analysis_question = (
-                        f"{standalone_question}（请查询数据库分解可验证的统计维度因素，如订单量、单均金额或类别分布；"
-                        "只陈述数据支持的统计观察，不要编造因果结论。）"
-                    )
-                emit(
-                    "analysis_started",
-                    {
-                        "run_id": run_id,
-                        "trace_id": trace_id,
-                        "standalone_question": analysis_question,
-                        "n_samples": n_samples,
-                    },
-                )
+                    parsed_periods = parse_comparison_periods(standalone_question)
+                    if parsed_periods is not None and workspace.metric_store().list_metrics():
+                        try:
+                            run_id = new_run_id()
+                            preferred_metric = (
+                                (enforced_route.metric_ids or [None])[0]
+                                or (next_ctx.metric_ids or [None])[0]
+                            )
+                            emit(
+                                "diagnostic_started",
+                                {
+                                    "run_id": run_id,
+                                    "trace_id": trace_id,
+                                    "standalone_question": standalone_question,
+                                    "periods": [p.to_dict() for p in parsed_periods],
+                                },
+                            )
+                            diag_report = DiagnosticWorkflow(timeout=timeout).run(
+                                workspace,
+                                standalone_question,
+                                metric_id=preferred_metric,
+                                base_period=parsed_periods[0],
+                                comp_period=parsed_periods[1],
+                                client=None,
+                            )
+                            used_diagnostic_workflow = True
+                            run_id = diag_report.run_id
+                            decision = diag_report.decision
+                            result_source = "diagnostic_workflow"
+                            base_rcp = diag_report.step_receipts[0] if diag_report.step_receipts else None
+                            if base_rcp is not None:
+                                receipt = {**base_rcp, "diagnostic_report": diag_report.to_dict()}
+                                receipt_id = base_rcp.get("receipt_id")
+                                receipt_markdown = render_markdown(base_rcp)
+                                result = base_rcp.get("result")
+                            else:
+                                receipt = {
+                                    "receipt_id": None,
+                                    "decision": decision,
+                                    "gap": diag_report.gap,
+                                    "diagnostic_report": diag_report.to_dict(),
+                                }
+                                receipt_id = None
+                                receipt_markdown = ""
+                                result = None
 
-                temp = 0.0 if n_samples == 1 else temperature
-                analysis_client = client_factory(temp)
-                version_stamp = VersionStamp(
-                    code_git_sha=current_git_sha(),
-                    dataset_sha256=data_fp,
-                    metric_contract_sha256=metric_fp,
-                    model_id=str(getattr(analysis_client, "model", router_model)),
-                )
-                runtime = AgentRuntime(workspace_manager=self.manager)
-                contract = TaskContract(
-                    task_id=turn_id,
-                    workspace_id=workspace.workspace_id,
-                    question=analysis_question,
-                    execution_mode="voting_harness",
-                    profile="generic",
-                    n_samples=n_samples,
-                    vote_threshold=threshold,
-                    conversation_id=conversation_id,
-                    turn_id=turn_id,
-                    versions=version_stamp,
-                )
-                effective_refusal_threshold = (
-                    refusal_threshold
-                    if refusal_threshold is not None
-                    else (n_samples // 2 + 1 if n_samples >= 3 else None)
-                )
-                runtime_outcome = runtime.execute(
-                    contract,
-                    analysis_client,
-                    workspace=workspace,
-                    timeout=timeout,
-                    enable_verifier_repair=enable_verifier_repair,
-                    refusal_threshold=effective_refusal_threshold,
-                    on_event=on_event,
-                    run_id=run_id,
-                    trace_id=trace_id,
-                    write_trace=False,
-                )
-                analysis_out = runtime_outcome.raw_output
-                for trans in analysis_out.get("state_transitions") or []:
+                            kv: dict[str, Any] = {
+                                "metric_id": diag_report.metric_id,
+                                "baseline_value": diag_report.baseline_value,
+                                "comparison_value": diag_report.comparison_value,
+                                "absolute_delta": diag_report.absolute_delta,
+                                "pct_change": diag_report.pct_change,
+                                "primary_factor": diag_report.primary_factor,
+                            }
+                            if diag_report.primary_dimension_driver:
+                                kv["primary_dimension"] = diag_report.primary_dimension_driver.get("dimension")
+                                kv["primary_driver"] = diag_report.primary_dimension_driver.get("slice")
+                            caveat = "统计说明：以上因素分解基于数据库实算的统计分布与相关性，不构成因果关系证明。"
+                            lims = list(diag_report.limitations)
+                            if caveat not in lims:
+                                lims.append(caveat)
+                            if stale_warning:
+                                lims = [stale_warning, *lims]
+                            answer = {
+                                "answer": diag_report.summary_markdown,
+                                "key_values": kv,
+                                "limitations": lims,
+                                "diagnostic_report": diag_report.to_dict(),
+                            }
+                            trace_writer.emit(
+                                event_type="receipt_issued",
+                                step=4,
+                                status="success" if decision == GREEN else "warning",
+                                summary=f"DiagnosticWorkflow completed ({decision}, {len(diag_report.step_receipts)} receipts).",
+                                data={
+                                    "receipt_id": receipt_id,
+                                    "run_id": run_id,
+                                    "decision": decision,
+                                    "step_receipt_count": len(diag_report.step_receipts),
+                                    "l4_grounding": diag_report.l4_grounding_check,
+                                },
+                            )
+                            tables, time_field = _extract_tables_and_time(receipt)
+                            if tables:
+                                next_ctx.tables = tables
+                            if time_field:
+                                next_ctx.time_field = time_field
+                            next_ctx.metric_ids = [diag_report.metric_id]
+                            next_ctx.decision = decision
+                            next_ctx.receipt_ref = receipt_id or f"{turn_id}:diagnostic"
+                            if decision == GREEN and result and result.get("rows"):
+                                next_ctx.last_sql = ((receipt or {}).get("reproduce") or {}).get("sql")
+                                next_ctx.result_ref = f"{turn_id}:result"
+                                next_ctx.columns = list(result.get("columns", []))
+                            elif decision == RED:
+                                execution_path = "refusal"
+                                next_ctx.result_ref = None
+                                next_ctx.last_sql = None
+                            elif decision == YELLOW:
+                                next_ctx.result_ref = None
+                                next_ctx.last_sql = None
+                        except ValueError:
+                            used_diagnostic_workflow = False
+
+                if not used_diagnostic_workflow:
+                    # Path 2 (recompute) or fallback Path 3 (explain_verified) -> full deterministic Harness!
+                    run_id = new_run_id()
+                    analysis_question = standalone_question
+                    if execution_path == "explain_verified":
+                        analysis_question = (
+                            f"{standalone_question}（请查询数据库分解可验证的统计维度因素，如订单量、单均金额或类别分布；"
+                            "只陈述数据支持的统计观察，不要编造因果结论。）"
+                        )
+                    emit(
+                        "analysis_started",
+                        {
+                            "run_id": run_id,
+                            "trace_id": trace_id,
+                            "standalone_question": analysis_question,
+                            "n_samples": n_samples,
+                        },
+                    )
+
+                    temp = 0.0 if n_samples == 1 else temperature
+                    analysis_client = client_factory(temp)
+                    version_stamp = VersionStamp(
+                        code_git_sha=current_git_sha(),
+                        dataset_sha256=data_fp,
+                        metric_contract_sha256=metric_fp,
+                        model_id=str(getattr(analysis_client, "model", router_model)),
+                    )
+                    runtime = AgentRuntime(workspace_manager=self.manager)
+                    contract = TaskContract(
+                        task_id=turn_id,
+                        workspace_id=workspace.workspace_id,
+                        question=analysis_question,
+                        execution_mode="voting_harness",
+                        profile="generic",
+                        n_samples=n_samples,
+                        vote_threshold=threshold,
+                        conversation_id=conversation_id,
+                        turn_id=turn_id,
+                        versions=version_stamp,
+                    )
+                    effective_refusal_threshold = (
+                        refusal_threshold
+                        if refusal_threshold is not None
+                        else (n_samples // 2 + 1 if n_samples >= 3 else None)
+                    )
+                    runtime_outcome = runtime.execute(
+                        contract,
+                        analysis_client,
+                        workspace=workspace,
+                        timeout=timeout,
+                        enable_verifier_repair=enable_verifier_repair,
+                        refusal_threshold=effective_refusal_threshold,
+                        on_event=on_event,
+                        run_id=run_id,
+                        trace_id=trace_id,
+                        write_trace=False,
+                    )
+                    analysis_out = runtime_outcome.raw_output
+                    for trans in analysis_out.get("state_transitions") or []:
+                        trace_writer.emit(
+                            event_type="state_transition",
+                            step=3,
+                            status="info",
+                            summary=f"{trans.get('from_state')} -> {trans.get('to_state')} ({trans.get('trigger')})",
+                            data=trans,
+                        )
+                    run_calls, run_pt, run_ct = _collect_run_tokens(analysis_out)
+                    total_llm_calls += run_calls
+                    total_prompt_tokens += run_pt
+                    total_completion_tokens += run_ct
+
+                    decision = analysis_out["delivery"]["decision"]
+                    answer = analysis_out.get("answer")
+                    receipt = analysis_out.get("receipt")
+                    receipt_id = analysis_out.get("receipt_id") or ((receipt or {}).get("receipt_id"))
+                    receipt_markdown = analysis_out.get("receipt_markdown", "")
+                    candidates_summary = list(analysis_out.get("candidates_summary") or [])
+                    harness_route = analysis_out.get("route")
+                    result = (receipt or {}).get("result")
+
+                    for cand in candidates_summary:
+                        trace_writer.emit(
+                            event_type="sample_completed",
+                            step=3,
+                            status="success" if cand.get("status") != "failed" else "error",
+                            summary=f"Sample {cand.get('sample')} finished with {cand.get('status')}.",
+                            data=cand,
+                        )
                     trace_writer.emit(
-                        event_type="state_transition",
-                        step=3,
-                        status="info",
-                        summary=f"{trans.get('from_state')} -> {trans.get('to_state')} ({trans.get('trigger')})",
-                        data=trans,
+                        event_type="receipt_issued",
+                        step=4,
+                        status="success" if decision == GREEN else "warning",
+                        summary=f"Issued audit receipt {receipt_id} ({decision}).",
+                        data={
+                            "receipt_id": receipt_id,
+                            "run_id": run_id,
+                            "decision": decision,
+                            "votes": (harness_route or {}).get("votes", 0),
+                            "total": (harness_route or {}).get("total", len(candidates_summary)),
+                        },
                     )
-                run_calls, run_pt, run_ct = _collect_run_tokens(analysis_out)
-                total_llm_calls += run_calls
-                total_prompt_tokens += run_pt
-                total_completion_tokens += run_ct
 
-                decision = analysis_out["delivery"]["decision"]
-                answer = analysis_out.get("answer")
-                receipt = analysis_out.get("receipt")
-                receipt_id = analysis_out.get("receipt_id") or ((receipt or {}).get("receipt_id"))
-                receipt_markdown = analysis_out.get("receipt_markdown", "")
-                candidates_summary = list(analysis_out.get("candidates_summary") or [])
-                harness_route = analysis_out.get("route")
-                result = (receipt or {}).get("result")
+                    if execution_path == "explain_verified" and answer is not None:
+                        caveat = "统计说明：以上因素分解基于数据库实算的统计分布与相关性，不构成因果关系证明。"
+                        if caveat not in answer.get("limitations", []):
+                            answer["limitations"] = [*answer.get("limitations", []), caveat]
 
-                for cand in candidates_summary:
-                    trace_writer.emit(
-                        event_type="sample_completed",
-                        step=3,
-                        status="success" if cand.get("status") != "failed" else "error",
-                        summary=f"Sample {cand.get('sample')} finished with {cand.get('status')}.",
-                        data=cand,
-                    )
-                trace_writer.emit(
-                    event_type="receipt_issued",
-                    step=4,
-                    status="success" if decision == GREEN else "warning",
-                    summary=f"Issued audit receipt {receipt_id} ({decision}).",
-                    data={
-                        "receipt_id": receipt_id,
-                        "run_id": run_id,
-                        "decision": decision,
-                        "votes": (harness_route or {}).get("votes", 0),
-                        "total": (harness_route or {}).get("total", len(candidates_summary)),
-                    },
-                )
+                    if stale_warning and answer is not None:
+                        answer["limitations"] = [stale_warning, *answer.get("limitations", [])]
 
-                if execution_path == "explain_verified" and answer is not None:
-                    caveat = "统计说明：以上因素分解基于数据库实算的统计分布与相关性，不构成因果关系证明。"
-                    if caveat not in answer.get("limitations", []):
-                        answer["limitations"] = [*answer.get("limitations", []), caveat]
+                    # Populate verified metadata on next_ctx ONLY when run succeeded cleanly.
+                    tables, time_field = _extract_tables_and_time(receipt)
+                    if tables:
+                        next_ctx.tables = tables
+                    if time_field:
+                        next_ctx.time_field = time_field
+                    repro = (receipt or {}).get("reproduce") or {}
+                    if repro.get("metric_ids"):
+                        next_ctx.metric_ids = list(repro["metric_ids"])
+                    next_ctx.decision = decision
+                    next_ctx.receipt_ref = receipt_id or f"{turn_id}:receipt"
 
-                if stale_warning and answer is not None:
-                    answer["limitations"] = [stale_warning, *answer.get("limitations", [])]
-
-                # Populate verified metadata on next_ctx ONLY when run succeeded cleanly.
-                tables, time_field = _extract_tables_and_time(receipt)
-                if tables:
-                    next_ctx.tables = tables
-                if time_field:
-                    next_ctx.time_field = time_field
-                repro = (receipt or {}).get("reproduce") or {}
-                if repro.get("metric_ids"):
-                    next_ctx.metric_ids = list(repro["metric_ids"])
-                next_ctx.decision = decision
-                next_ctx.receipt_ref = receipt_id or f"{turn_id}:receipt"
-
-                if decision == GREEN and result and not result.get("truncated") and result.get("rows"):
-                    next_ctx.last_sql = repro.get("sql")
-                    next_ctx.result_ref = f"{turn_id}:result"
-                    next_ctx.columns = list(result.get("columns", []))
-                elif decision == RED:
-                    execution_path = "refusal"
-                    # Preserve prior confirmed result_ref if this was not a brand new topic.
-                    next_ctx.result_ref = None
-                    next_ctx.last_sql = None
-                elif decision == YELLOW:
-                    # Candidate results must NEVER be promoted to confirmed facts.
-                    next_ctx.result_ref = None
-                    next_ctx.last_sql = None
-                    if analysis_out["route"]["votes"] == 0:
-                        failure_category = _classify_zero_vote_failure(analysis_out.get("candidates") or [])
-                        error_msg = ((receipt or {}).get("confidence") or {}).get("error")
+                    if decision == GREEN and result and not result.get("truncated") and result.get("rows"):
+                        next_ctx.last_sql = repro.get("sql")
+                        next_ctx.result_ref = f"{turn_id}:result"
+                        next_ctx.columns = list(result.get("columns", []))
+                    elif decision == RED:
+                        execution_path = "refusal"
+                        # Preserve prior confirmed result_ref if this was not a brand new topic.
+                        next_ctx.result_ref = None
+                        next_ctx.last_sql = None
+                    elif decision == YELLOW:
+                        # Candidate results must NEVER be promoted to confirmed facts.
+                        next_ctx.result_ref = None
+                        next_ctx.last_sql = None
+                        if analysis_out["route"]["votes"] == 0:
+                            failure_category = _classify_zero_vote_failure(analysis_out.get("candidates") or [])
+                            error_msg = ((receipt or {}).get("confidence") or {}).get("error")
 
             elapsed_ms = round((time.monotonic() - started) * 1000, 1)
             trace_writer.emit(

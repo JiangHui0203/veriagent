@@ -274,8 +274,15 @@ def verify_structured_answer(
     }
 
 
-_PROSE_NUM_RE = re.compile(r"(?<![A-Za-z0-9_.-])(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+\.\d+)(?![A-Za-z0-9_.-])")
-_DATE_OR_PERIOD_RE = re.compile(r"\b20\d{2}(?:[-/]\d{1,2}(?:[-/]\d{1,2})?|\s*年|\s*[- ]?Q[1-4])", re.I)
+_PROSE_NUM_RE = re.compile(
+    r"(?<![A-Za-z0-9_.,])([+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?))(?![A-Za-z0-9_,]|\.\d)"
+)
+_DATE_OR_PERIOD_RE = re.compile(
+    r"(?:(?<!\d)(?:19|20)\d{2}\s*(?:→|->|vs\.?|versus|到|至|相比|对比)\s*(?:19|20)\d{2}(?!\d)"
+    r"|(?<!\d)(?:19|20)\d{2}\s*年(?:\s*[QH][1-4]|\s*第[一二三四1-4]季度|\s*[上下]半年|\s*\d{1,2}\s*月)?"
+    r"|(?<!\d)(?:19|20)\d{2}(?:[-/]\d{1,2}(?:[-/]\d{1,2})?|\s*[- ]?[QH][1-4])(?![A-Za-z0-9_]))",
+    re.I,
+)
 
 
 def check_prose_numeric_grounding(answer_text: str, sql_result: dict[str, Any]) -> list[str]:
@@ -298,18 +305,28 @@ def check_prose_numeric_grounding(answer_text: str, sql_result: dict[str, Any]) 
             grounded.append(total)
             grounded.append((total / Decimal(len(col_nums))).quantize(Decimal("0.01")))
 
-    # Mask date/period strings (e.g. 2017-01-01, 2018年, 2017-Q4) before scanning quantities.
+    # Mask date/period strings (e.g. 2017-01-01, 2018年, 2017-Q4, 2017-H2, 2024 → 2025) before scanning quantities.
     cleaned = _DATE_OR_PERIOD_RE.sub(" ", answer_text)
     ungrounded: list[str] = []
     for match in _PROSE_NUM_RE.finditer(cleaned):
         raw = match.group(1)
+        has_explicit_sign = raw.startswith(("+", "-"))
         try:
             val = Decimal(raw.replace(",", ""))
         except InvalidOperation:
             continue
-        # Ignore tiny ordinal/structural integers (1..12) commonly used for months/ranks/top-k.
-        if val == val.to_integral_value() and Decimal(0) <= val <= Decimal(12):
+        # Ignore tiny unsigned ordinal/structural integers (0..12) commonly used for headings/months/ranks/top-k.
+        if not has_explicit_sign and val == val.to_integral_value() and Decimal(0) <= val <= Decimal(12):
             continue
-        if not any(abs(val - obs) <= Decimal("0.05") for obs in grounded):
+        # Signed tokens must match the signed SQL value (catches sign flips like +53,218 vs -53,218);
+        # unsigned tokens may match either signed or absolute magnitude (e.g. "下降 53,218.34").
+        if has_explicit_sign:
+            matched = any(abs(val - obs) <= Decimal("0.05") for obs in grounded)
+        else:
+            matched = any(
+                abs(val - obs) <= Decimal("0.05") or abs(val - abs(obs)) <= Decimal("0.05")
+                for obs in grounded
+            )
+        if not matched:
             ungrounded.append(raw)
     return ungrounded

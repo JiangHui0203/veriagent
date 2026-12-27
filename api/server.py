@@ -11,7 +11,7 @@ import os
 import queue
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -27,6 +27,7 @@ from ..core.sql_sandbox import execute_readonly_query
 from ..core.storage import atomic_write_json, file_lock
 from ..data_agent.conversation import ConversationEngine, ConversationStore, detect_ambiguities
 from ..data_agent.db import ALLOWED_TABLES, PROJECT_DIR, validate_table_name
+from ..data_agent.diagnostics import DiagnosticWorkflow, PeriodSpec
 from ..data_agent.llm.client import LLMClient, LLMConfig
 from ..data_agent.runtime.engine import AgentRuntime
 from ..data_agent.trace.events import json_safe
@@ -74,6 +75,18 @@ class MetricDraftRequest(BaseModel):
 
 class ClarifyRequest(BaseModel):
     question: str = Field(..., min_length=1)
+
+
+class DiagnoseRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+    metric_id: str | None = None
+    base_start: str | None = None
+    base_end: str | None = None
+    comp_start: str | None = None
+    comp_end: str | None = None
+    dimensions: list[str] | None = None
+    max_dimensions: int = Field(default=3, ge=1, le=6)
+    polish_narrative: bool = False
 
 
 class AnalyzeRequest(BaseModel):
@@ -450,6 +463,46 @@ def create_app(
         ws = _get_workspace(workspace_id)
         report = detect_ambiguities(req.question, ws)
         return json_safe({"workspace_id": ws.workspace_id, **report.to_dict()})
+
+    @app.post("/api/workspaces/{workspace_id}/diagnose")
+    def diagnose_metric(workspace_id: str, req: DiagnoseRequest) -> dict[str, Any]:
+        ws = _get_workspace(workspace_id)
+        explicit_bounds = [req.base_start, req.base_end, req.comp_start, req.comp_end]
+        base_p: PeriodSpec | None = None
+        comp_p: PeriodSpec | None = None
+        if any(explicit_bounds):
+            if not all(explicit_bounds):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Provide all four bounds (base_start, base_end, comp_start, comp_end) or omit all to parse from question.",
+                )
+            try:
+                assert req.base_start and req.base_end and req.comp_start and req.comp_end
+                date.fromisoformat(req.base_start)
+                date.fromisoformat(req.base_end)
+                date.fromisoformat(req.comp_start)
+                date.fromisoformat(req.comp_end)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=f"Invalid ISO date format: {exc}") from exc
+            base_p = PeriodSpec(label=f"{req.base_start}..{req.base_end}", start=req.base_start, end=req.base_end)
+            comp_p = PeriodSpec(label=f"{req.comp_start}..{req.comp_end}", start=req.comp_start, end=req.comp_end)
+
+        wf = DiagnosticWorkflow()
+        llm_client = client_factory(0.0) if req.polish_narrative else None
+        try:
+            report = wf.run(
+                ws,
+                req.question,
+                metric_id=req.metric_id,
+                base_period=base_p,
+                comp_period=comp_p,
+                dimensions=req.dimensions,
+                max_dimensions=req.max_dimensions,
+                client=llm_client,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return json_safe(report.to_dict())
 
     @app.delete("/api/workspaces/{workspace_id}/metrics/{metric_id}")
     def delete_metric(workspace_id: str, metric_id: str) -> dict[str, Any]:

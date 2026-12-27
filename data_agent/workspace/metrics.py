@@ -70,14 +70,14 @@ class WorkspaceMetricStore:
                 {
                     "metric_id": metric_id,
                     "display_name": spec.get("display_name", metric_id),
-                    "definition": spec.get("definition", ""),
+                    "definition": spec.get("definition") or spec.get("description", ""),
                     "grain": spec.get("grain", ""),
                     "time_field": spec.get("time_field"),
                     "default_scope": spec.get("default_scope", ""),
                     "required_tables": list(spec.get("required_tables", [])),
-                    "critical_rules": list(spec.get("critical_rules", [])),
+                    "critical_rules": list(spec.get("critical_rules") or spec.get("caveats") or []),
                     "aliases": list(spec.get("aliases", [])),
-                    "formula_hint": spec.get("formula_hint", ""),
+                    "formula_hint": spec.get("formula_hint") or spec.get("formula", ""),
                     "is_count": self._is_count_metric(metric_id, spec),
                 }
             )

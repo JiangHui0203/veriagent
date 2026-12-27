@@ -332,7 +332,14 @@ def _detect_status_scope_ambiguity(
     if _EXPLICIT_STATUS_RE.search(question):
         return None
     if active_context is not None and any(
-        "status" in f.lower() or "状态" in f for f in active_context.filters
+        _EXPLICIT_STATUS_RE.search(f) or "status" in f.lower() or "状态" in f
+        for f in active_context.filters
+    ):
+        return None
+    if active_context is not None and active_context.last_sql and re.search(
+        r"\b[a-z0-9_]*status\b\s*(?:=|!=|<>|\bIN\b|\bNOT\s+IN\b)",
+        active_context.last_sql,
+        re.IGNORECASE,
     ):
         return None
     # If the question unambiguously matches registered metric(s) that already declare a default_scope,
