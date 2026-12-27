@@ -290,3 +290,28 @@ def test_multi_turn_benchmark_catalog_and_scorer():
     assert metrics["conversation_all_pass_rate"] == 1.0
     assert metrics["unnecessary_sql_execution_rate"] == 0.0
     assert metrics["ungrounded_history_reuse_rate"] == 0.0
+
+
+def test_intent_route_coerces_structured_dict_and_nullable_llm_payloads():
+    route = IntentRoute.from_dict(
+        {
+            "intent": "refine",
+            "referenced_turn_ids": "turn_001",
+            "standalone_question": "统计2017年RJ州已签收订单销售额",
+            "inherited_constraints": {"time_range": "2017", "status": "delivered"},
+            "added_constraints": [{"field": "customer_state", "value": "RJ"}],
+            "updated_constraints": [{"from": "SP", "to": "RJ"}],
+            "removed_constraints": None,
+            "requires_execution": "true",
+            "clarification_question": None,
+            "top_k": "5",
+        }
+    )
+    assert route.intent == "REFINE"
+    assert route.referenced_turn_ids == ["turn_001"]
+    assert "time_range: 2017" in route.inherited_constraints
+    assert "customer_state = RJ" in route.added_constraints
+    assert "SP -> RJ" in route.updated_constraints
+    assert route.requires_execution is True
+    assert route.clarification_question == ""
+    assert route.top_k == 5

@@ -214,8 +214,9 @@ def test_historical_sft_v2_ast_diff_rca_and_dpo_v2_rejection(tmp_path: Path):
     assert len(summary["eval_gold_suspect_tasks"]) >= 5
     assert summary["by_sub_type"].get("join_fanout", 0) >= 4
     ua17 = next(bc for bc in bcs if bc.task_id == "UA17")
-    assert ua17.failure_sub_type == "llm_api_error"
-    assert ua17.fix_target == "runtime_engineering"
+    # UA17 is unanswerable and generated a 200-row SQL before hitting final-answer API error -> earliest root cause is missed_refusal
+    assert ua17.failure_sub_type == "missed_refusal"
+    assert ua17.fix_target == "prompt_or_verifier_policy"
 
     # Regression gate rejects real DPO-v2 against SFT-v2
     reg = ExperimentRegistry(tmp_path / "hist_exps.jsonl")
@@ -228,3 +229,47 @@ def test_historical_sft_v2_ast_diff_rca_and_dpo_v2_rejection(tmp_path: Path):
     verdict = reg.decide_promotion("dpo_v2", comp_dpo, max_regressed=0, min_net_gain=1)
     assert verdict.promotion_decision == "REJECTED"
     assert verdict.regression_summary["net_fix_gain"] < 0
+
+
+_RCA_GOLD = _REPO_ROOT / "datasets/rca_benchmark/rca_gold_v1.jsonl"
+
+
+@pytest.mark.skipif(not _RCA_GOLD.is_file(), reason="Requires audited RCA gold benchmark")
+def test_ast_diff_rca_meets_accuracy_gate_on_dev_and_heldout_test():
+    rows = [json.loads(line) for line in _RCA_GOLD.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(rows) == 50
+    for split, min_sub_acc in (("dev", 0.90), ("test", 0.90)):
+        subset = [r for r in rows if r["split"] == split]
+        assert len(subset) >= 15
+        cat_ok = sub_ok = fix_ok = 0
+        for r in subset:
+            sample = {
+                "task_id": r["task_id"],
+                "run_id": f"{r['task_id']}_r01",
+                "model": r["model"],
+                "category": r["category"],
+                "is_answerable": r["is_answerable"],
+                "e2e_pass": False,
+                "failure_mode": r["failure_mode"],
+                "agent_status": r["agent_status"],
+                "agent_error_type": r["agent_error_type"],
+                "refusal_triggered": r["refusal_triggered"],
+                "exec_ok": r["exec_ok"],
+                "exec_error": r["exec_error"],
+                "generated_sql": r["generated_sql"],
+                "exec_result": r["exec_result"],
+            }
+            ref = {
+                "is_answerable": r["is_answerable"],
+                "gold_sql": r["gold_sql"],
+                "gold_result": r["gold_result"],
+                "category": r["category"],
+            }
+            bc = analyze_sample_failure(sample, reference=ref)
+            assert bc is not None
+            cat_ok += bc.failure_category == r["gold_category"]
+            sub_ok += bc.failure_sub_type == r["gold_sub_type"]
+            fix_ok += bc.fix_target == r["gold_fix_target"]
+        assert cat_ok / len(subset) >= 0.95
+        assert sub_ok / len(subset) >= min_sub_acc
+        assert fix_ok / len(subset) >= 0.95

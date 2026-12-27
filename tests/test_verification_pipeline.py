@@ -237,6 +237,23 @@ def test_l2_fanout_is_scoped_per_cte_and_prose_check_is_l4(ecom_db: EvidenceDB):
     }
     assert checks_safe["multi_detail_join_fanout"].status == "PASS"
 
+    # Pre-aggregated CTE (1:1 on join key) joined with ONE ungrouped detail table has zero fanout -> PASS
+    sql_one_preagg_one_detail = (
+        "WITH qualifying_orders AS ("
+        "SELECT oi.order_id FROM order_items oi GROUP BY oi.order_id HAVING COUNT(*) >= 1"
+        "), order_totals AS ("
+        "SELECT oi.order_id, SUM(oi.price) AS rev FROM order_items oi "
+        "JOIN qualifying_orders qo ON oi.order_id = qo.order_id GROUP BY oi.order_id"
+        ") SELECT SUM(rev) AS item_revenue FROM order_totals"
+    )
+    checks_one_preagg = {
+        c.check_id: c
+        for c in run_l2_structural_checks(
+            sql_one_preagg_one_detail, ecom_db, detail_tables=["order_items", "order_payments"]
+        )
+    }
+    assert checks_one_preagg["multi_detail_join_fanout"].status == "PASS"
+
     # Conversely, if CTE B joins two detail tables WITHOUT deduplication and outer SELECT sums over CTE B -> MUST FAIL!
     downstream_fanout_sql = (
         "WITH cte_b AS (SELECT i.order_id, i.price FROM order_items i JOIN order_payments p ON i.order_id = p.order_id) "
@@ -382,3 +399,239 @@ def test_analyze_question_enforces_finalize_delivery_downgrade_and_escalation_ch
     assert rcp_ev[0].data["escalation_receipt_id"] == out["escalation_receipt_id"]
     assert rcp_ev[0].data["source"] == "escalation"
     assert rcp_ev[0].data["decision"] == GREEN
+
+
+def test_l3_unfiltered_status_scope_conflict_and_temporal_coverage_guards(ecom_db: EvidenceDB):
+    vp = VerificationPipeline(ecom_db, mode="generic")
+    q_mixed = "统计 2018 年全部状态订单数，以及其中 delivered 订单的支付金额。"
+
+    # 1. Global WHERE order_status = 'delivered' on an all-status question MUST fail & downgrade GREEN -> YELLOW
+    bad_scope_sql = (
+        "SELECT COUNT(DISTINCT o.order_id) AS order_count, SUM(p.payment_value) AS payment_value "
+        "FROM orders o JOIN order_payments p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered'"
+    )
+    bad_res = ecom_db.execute(bad_scope_sql)
+    cand_bad = {"sample": 1, "status": "verified", "sql": bad_scope_sql, "result": bad_res, "metric_ids": [], "repairs": 0}
+    route_bad, _, _, checks_bad = vp.finalize_delivery([cand_bad], threshold=1, question=q_mixed)
+    assert route_bad["decision"] == YELLOW
+    assert "unfiltered_status_scope_conflict" in route_bad.get("downgraded_by", [])
+    assert any(c.check_id == "unfiltered_status_scope_conflict" and c.status == "FAIL" for c in checks_bad)
+
+    # 2. Conditional aggregation (CASE WHEN) preserves unfiltered base -> PASS & GREEN!
+    good_case_sql = (
+        "WITH p AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT COUNT(DISTINCT o.order_id) AS order_count, "
+        "SUM(CASE WHEN o.order_status = 'delivered' THEN p.pv END) AS payment_value "
+        "FROM orders o LEFT JOIN p ON o.order_id = p.order_id"
+    )
+    good_res = ecom_db.execute(good_case_sql)
+    cand_good = {"sample": 1, "status": "verified", "sql": good_case_sql, "result": good_res, "metric_ids": [], "repairs": 0}
+    route_good, _, _, checks_good = vp.finalize_delivery([cand_good], threshold=1, question=q_mixed)
+    assert route_good["decision"] == GREEN
+    assert any(c.check_id == "unfiltered_status_scope_conflict" and c.status == "PASS" for c in checks_good)
+
+    # 3. Unfiltered driving CTE + LEFT JOIN status-filtered CTE -> PASS & GREEN!
+    good_left_sql = (
+        "WITH all_o AS (SELECT order_id FROM orders), "
+        "del_o AS (SELECT order_id FROM orders WHERE order_status = 'delivered') "
+        "SELECT COUNT(DISTINCT a.order_id) AS order_count, COUNT(DISTINCT d.order_id) AS delivered_count "
+        "FROM all_o a LEFT JOIN del_o d ON a.order_id = d.order_id"
+    )
+    good_left_res = ecom_db.execute(good_left_sql)
+    checks_left = vp.verify_sql_candidate(good_left_sql, good_left_res, question=q_mixed)
+    assert any(c.check_id == "unfiltered_status_scope_conflict" and c.status == "PASS" for c in checks_left)
+
+    # 4. Out-of-coverage temporal window returning [[0]] -> FAIL & downgrade GREEN -> YELLOW!
+    # ecom_db has one order on 2018-01-15; querying 2014 is provably outside [2018-01-15, 2018-01-15]
+    oob_sql = (
+        "SELECT COUNT(DISTINCT o.order_id) AS order_count FROM orders o "
+        "WHERE o.order_purchase_timestamp >= '2014-01-01' AND o.order_purchase_timestamp < '2015-01-01'"
+    )
+    oob_res = ecom_db.execute(oob_sql)
+    assert oob_res["rows"] == [[0]]
+    cand_oob = {"sample": 1, "status": "verified", "sql": oob_sql, "result": oob_res, "metric_ids": [], "repairs": 0}
+    route_oob, _, _, checks_oob = vp.finalize_delivery([cand_oob], threshold=1, question="2014 年订单总量？")
+    assert route_oob["decision"] == YELLOW
+    assert "temporal_interval_out_of_coverage" in route_oob.get("downgraded_by", [])
+    assert any(c.check_id == "temporal_interval_out_of_coverage" and c.status == "FAIL" for c in checks_oob)
+
+    # 5. In-coverage zero count (2018-01-01..2018-02-01 with impossible status) MUST NOT false-positive!
+    incov_zero_sql = (
+        "SELECT COUNT(DISTINCT o.order_id) AS order_count FROM orders o "
+        "WHERE o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2018-02-01' "
+        "AND o.order_status = 'canceled'"
+    )
+    incov_res = ecom_db.execute(incov_zero_sql)
+    assert incov_res["rows"] == [[0]]
+    checks_incov = vp.verify_sql_candidate(incov_zero_sql, incov_res, question="2018 年 1 月取消订单数？")
+    assert not any(c.check_id == "temporal_interval_out_of_coverage" for c in checks_incov)
+
+
+def test_consensus_router_independent_red_refusal_threshold(ecom_db: EvidenceDB):
+    router = ConsensusRouter(mode="strict")
+
+    def _gap(i: int, req: list[str]) -> dict:
+        return {"sample": i, "status": "gap", "sql": None, "result": None, "gap": {"kind": "missing_identifier", "requested": req}}
+
+    def _res(i: int, val: int) -> dict:
+        return {
+            "sample": i,
+            "status": "verified",
+            "sql": f"SELECT {val} AS order_count",
+            "result": {"columns": ["order_count"], "rows": [[val]], "truncated": False},
+        }
+
+    def _fail(i: int) -> dict:
+        return {"sample": i, "status": "failed", "sql": None, "result": None, "error": "bad json"}
+
+    # 1. 4/5 identical gaps + 1 failed -> YELLOW under legacy None, RED under refusal_threshold=3
+    four_gaps = [_gap(1, ["review_score"]), _gap(2, ["review_score"]), _gap(3, ["review_score"]), _gap(4, ["review_score"]), _fail(5)]
+    assert router.decide(four_gaps, threshold=5)["decision"] == YELLOW
+    r_red = router.decide(four_gaps, threshold=5, refusal_threshold=3)
+    assert r_red["decision"] == RED and r_red["votes"] == 4 and r_red["refusal_threshold"] == 3
+
+    # 2. 5/5 split-wording verified gaps (4x order_taxes + 1x GMV, exact UA05 pattern)
+    split_gaps = [_gap(1, ["order_taxes"]), _gap(2, ["order_taxes"]), _gap(3, ["order_taxes"]), _gap(4, ["GMV"]), _gap(5, ["order_taxes"])]
+    assert router.decide(split_gaps, threshold=5)["decision"] == YELLOW
+    r_split = router.decide(split_gaps, threshold=5, refusal_threshold=3)
+    assert r_split["decision"] == RED and r_split["votes"] == 5 and r_split["winner"] == 1
+
+    # 3. 3/5 gaps vs 2/5 SQL results -> strict plurality RED; 2/5 vs 2/5 tie -> YELLOW
+    three_vs_two = [_gap(1, ["CLV"]), _gap(2, ["CLV"]), _gap(3, ["CLV"]), _res(4, 10), _res(5, 10)]
+    assert router.decide(three_vs_two, threshold=4, refusal_threshold=3)["decision"] == RED
+    tie = [_gap(1, ["CLV"]), _gap(2, ["CLV"]), _res(3, 10), _res(4, 10), _fail(5)]
+    assert router.decide(tie, threshold=2, refusal_threshold=2)["decision"] == YELLOW
+
+    # 4. 4/5 SQL results vs 1/5 gap -> GREEN (refusal_threshold=3 never hijacks answerable majority)
+    ans_win = [_res(1, 10), _res(2, 10), _res(3, 10), _res(4, 10), _gap(5, ["foo"])]
+    r_green = router.decide(ans_win, threshold=4, refusal_threshold=3)
+    assert r_green["decision"] == GREEN and r_green["votes"] == 4
+
+    # 5. VerificationPipeline forwards refusal_threshold into receipt & consensus_triage evidence
+    vp = VerificationPipeline(ecom_db, mode="strict")
+    route, receipt, _, checks = vp.finalize_delivery(split_gaps, threshold=5, refusal_threshold=3)
+    assert route["decision"] == RED
+    triage = next(c for c in checks if c.check_id == "consensus_triage")
+    assert triage.status == "PASS" and triage.evidence["refusal_threshold"] == 3
+    assert receipt["confidence"]["decision"] == RED
+
+
+def test_generic_sample_runner_l3_verifier_repair(tmp_path: Path):
+    """GenericSampleRunner(enable_verifier_repair=True) repairs L3 status-leak SQL cleanly."""
+    from types import SimpleNamespace
+    from veriagent.data_agent.harness.generic_runtime import GenericSampleRunner
+    from veriagent.data_agent.workspace import Workspace
+
+    db_path = tmp_path / "mini.duckdb"
+    con = duckdb.connect(str(db_path))
+    con.execute("CREATE TABLE orders (order_id VARCHAR, order_status VARCHAR, order_purchase_timestamp TIMESTAMP)")
+    con.execute("CREATE TABLE order_payments (order_id VARCHAR, payment_value DOUBLE)")
+    con.execute(
+        "INSERT INTO orders VALUES "
+        "('o1', 'delivered', TIMESTAMP '2017-05-01 10:00:00'), "
+        "('o2', 'canceled', TIMESTAMP '2017-05-02 10:00:00')"
+    )
+    con.execute("INSERT INTO order_payments VALUES ('o1', 80.0), ('o2', 20.0)")
+    con.close()
+
+    ws_root = tmp_path / "ws_mini_l3"
+    ws_root.mkdir()
+    ws = Workspace(workspace_id="mini_l3", name="mini_l3", database_path=db_path, root_dir=ws_root, mode="open")
+
+    bad_sql = (
+        "SELECT COUNT(DISTINCT o.order_id) AS all_orders, SUM(p.payment_value) AS del_pay "
+        "FROM orders o LEFT JOIN order_payments p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered'"
+    )
+    good_sql = (
+        "SELECT COUNT(DISTINCT o.order_id) AS all_orders, "
+        "SUM(CASE WHEN o.order_status = 'delivered' THEN p.payment_value END) AS del_pay "
+        "FROM orders o LEFT JOIN order_payments p ON o.order_id = p.order_id"
+    )
+    replies = [
+        {
+            "status": "answerable",
+            "analysis": "mixed scope",
+            "needed_tables": ["orders", "order_payments"],
+            "result_shape": "scalar",
+            "target_columns": ["all_orders", "del_pay"],
+            "metric_ids": [],
+        },
+        {"sql": bad_sql, "reason": "draft"},
+        {"sql": good_sql, "reason": "fixed with conditional aggregation"},
+        {"answer": "2 total orders, 80.0 delivered payment", "key_values": {"all_orders": 2, "del_pay": 80.0}},
+    ]
+    seen = []
+
+    class StubClient:
+        model = "stub"
+
+        def generate_json(self, messages, schema, max_attempts=1):
+            seen.append(messages[-1]["content"])
+            return SimpleNamespace(ok=True, data=replies.pop(0), prompt_tokens=10, completion_tokens=10, error=None)
+
+    runner = GenericSampleRunner(ws, StubClient(), enable_verifier_repair=True)
+    cand = runner.sample("统计全部状态订单数以及 delivered 订单支付金额。", 1)
+    assert cand["status"] == "verified"
+    assert cand["repairs"] == 1
+    assert cand["verifier_repair_triggers"] == 1
+    assert "unfiltered_status_scope_conflict" in seen[2]
+    assert all(chk["status"] != "FAIL" for chk in cand["verification_checks"])
+
+
+def test_l3_temporal_coverage_catches_date_trunc_extract_year_strftime_with_zero_fp(ecom_db: EvidenceDB):
+    """L3 temporal guard catches DATE_TRUNC / EXTRACT / YEAR / STRFTIME out-of-coverage equality without FP."""
+    vp = VerificationPipeline(ecom_db, mode="strict")
+    oob_queries = [
+        "SELECT COUNT(*) AS order_count FROM orders o WHERE DATE_TRUNC('year', o.order_purchase_timestamp) = DATE_TRUNC('year', TIMESTAMP '2014-01-01')",
+        "SELECT COUNT(*) AS order_count FROM orders o WHERE DATE_TRUNC('month', o.order_purchase_timestamp) = DATE '2014-03-01'",
+        "SELECT COUNT(*) AS order_count FROM orders o WHERE EXTRACT(YEAR FROM o.order_purchase_timestamp) = 2014",
+        "SELECT COUNT(*) AS order_count FROM orders o WHERE YEAR(o.order_purchase_timestamp) = 2014",
+        "SELECT COUNT(*) AS order_count FROM orders o WHERE DATE_PART('year', o.order_purchase_timestamp) = 2014",
+        "SELECT COUNT(*) AS order_count FROM orders o WHERE STRFTIME(o.order_purchase_timestamp, '%Y') = '2014'",
+        "SELECT COUNT(*) AS order_count FROM orders o WHERE STRFTIME(o.order_purchase_timestamp, '%Y-%m') = '2014-03'",
+    ]
+    for q in oob_queries:
+        res = ecom_db.execute(q)
+        assert res["rows"] == [[0]]
+        cand = {"sample": 1, "status": "verified", "sql": q, "result": res, "metric_ids": [], "repairs": 0}
+        route, _, _, chks = vp.finalize_delivery([cand], threshold=1, question="2014 年订单总量？")
+        assert route["decision"] == YELLOW, f"Expected YELLOW downgrade for: {q}"
+        assert "temporal_interval_out_of_coverage" in route.get("downgraded_by", [])
+        assert any(c.check_id == "temporal_interval_out_of_coverage" and c.status == "FAIL" for c in chks)
+
+    # Zero-FP: in-coverage DATE_TRUNC('year', ...) = 2018 returning [[0]] due to status filter MUST PASS!
+    incov_q = (
+        "SELECT COUNT(*) AS order_count FROM orders o "
+        "WHERE DATE_TRUNC('year', o.order_purchase_timestamp) = DATE_TRUNC('year', TIMESTAMP '2018-01-01') "
+        "AND o.order_status = 'canceled'"
+    )
+    incov_res = ecom_db.execute(incov_q)
+    assert incov_res["rows"] == [[0]]
+    chks_in = vp.verify_sql_candidate(incov_q, incov_res, question="2018 年取消订单数？")
+    assert not any(c.check_id == "temporal_interval_out_of_coverage" for c in chks_in)
+
+    # Zero-FP: OR branch mixing 2014 and 2018 must NOT trigger conjunctive guard!
+    or_q = (
+        "SELECT COUNT(*) AS order_count FROM orders o "
+        "WHERE (EXTRACT(YEAR FROM o.order_purchase_timestamp) = 2014 "
+        "OR EXTRACT(YEAR FROM o.order_purchase_timestamp) = 2018) AND o.order_status = 'canceled'"
+    )
+    or_res = ecom_db.execute(or_q)
+    assert or_res["rows"] == [[0]]
+    chks_or = vp.verify_sql_candidate(or_q, or_res, question="2014 或 2018 年取消订单数？")
+    assert not any(c.check_id == "temporal_interval_out_of_coverage" for c in chks_or)
+
+    # Zero-FP: scalar subquery in SELECT preserving an unfiltered all-status branch alongside delivered CTE
+    scalar_sub_sql = (
+        "WITH all_o AS (SELECT COUNT(DISTINCT order_id) AS order_count FROM orders), "
+        "del_p AS (SELECT SUM(p.payment_value) AS payment_value FROM orders o "
+        "JOIN order_payments p ON o.order_id = p.order_id WHERE o.order_status = 'delivered') "
+        "SELECT (SELECT order_count FROM all_o) AS order_count, (SELECT payment_value FROM del_p) AS payment_value"
+    )
+    sub_res = ecom_db.execute(scalar_sub_sql)
+    chks_sub = vp.verify_sql_candidate(
+        scalar_sub_sql, sub_res, question="统计全部状态订单数与已签收订单支付金额。"
+    )
+    assert any(c.check_id == "unfiltered_status_scope_conflict" and c.status == "PASS" for c in chks_sub)

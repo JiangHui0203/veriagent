@@ -191,6 +191,18 @@ def _builtin_specs() -> list[BenchmarkSpec]:
             capability_tags=("schema_drift", "self_recovery"),
             protected_from_training=False,
         ),
+        BenchmarkSpec(
+            benchmark_id="saas_revops_v1",
+            version="saas_revops_v1",
+            split="frozen_eval",
+            description="Independent 24-task B2B SaaS Subscription & Billing cross-domain benchmark (5 tables, 6 metric contracts).",
+            path="datasets/saas_revops/tasks_v1.jsonl",
+            modality="single_turn_sql",
+            task_count=24,
+            capability_tags=("time_window", "grain_trap", "distractor", "unanswerable", "cross_domain"),
+            difficulty_tiers=("medium", "hard"),
+            protected_from_training=True,
+        ),
     ]
 
 

@@ -1,0 +1,12 @@
+{
+  "benchmark_id": "saas_revops_v1",
+  "catalog_id": "27efb03dcdefab21",
+  "status": "VALIDATED",
+  "domain": "B2B SaaS Subscription & Billing (independent of Olist)",
+  "task_count": 24,
+  "answerable_count": 18,
+  "unanswerable_count": 6,
+  "tasks_sha256": "5ee7386725145736c678d123eb8f4bad16f5459dd1c2d3e3309ba6cb7a8ad6e0",
+  "references_sha256": "cbda50e1a5d48c79c7c6fb02cce047122e10c950309fd37ea39156c8f3eebe4d",
+  "database_sha256": "d122d76347e78417bf2ad0aabe3fada3265c24e1ac46ef64cb664bf8ae0ba613"
+}

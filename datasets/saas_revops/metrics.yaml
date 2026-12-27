@@ -1,0 +1,106 @@
+metrics:
+- metric_id: paid_invoice_count
+  display_name: 已支付发票数
+  description: Count of distinct paid invoices within the requested invoice issue
+    window.
+  formula: COUNT(DISTINCT invoices.invoice_id)
+  grain: invoice
+  time_field: invoices.issued_at
+  default_scope: invoices.status = 'paid'
+  required_tables:
+  - invoices
+  aliases:
+  - paid invoices
+  - 已支付发票数
+  - 付费账单数
+  - invoice_count
+  caveats:
+  - Always count DISTINCT invoice_id when joining 1:N invoice_payments or invoice_line_items.
+- metric_id: recognized_revenue_usd
+  display_name: 确认账单收入（USD）
+  description: Total billed USD across paid invoices (invoices.total_usd at invoice
+    grain).
+  formula: SUM(invoices.total_usd)
+  grain: invoice
+  time_field: invoices.issued_at
+  default_scope: invoices.status = 'paid'
+  required_tables:
+  - invoices
+  aliases:
+  - recognized revenue
+  - billed revenue
+  - 确认收入
+  - 账单总金额
+  caveats:
+  - Must NOT be summed directly after joining 1:N invoice_payments or invoice_line_items
+    without pre-aggregation.
+- metric_id: net_collected_cash_usd
+  display_name: 实收净现金（USD）
+  description: Net collected cash (amount_usd - refund_amount_usd) from invoice_payments
+    for paid invoices.
+  formula: SUM(invoice_payments.amount_usd - invoice_payments.refund_amount_usd)
+  grain: invoice
+  time_field: invoices.issued_at
+  default_scope: invoices.status = 'paid'
+  required_tables:
+  - invoices
+  - invoice_payments
+  aliases:
+  - net collected cash
+  - 实收净现金
+  - 净回款
+  - collected_cash
+  caveats:
+  - Pre-aggregate invoice_payments by invoice_id before joining invoice_line_items
+    to prevent fanout.
+- metric_id: avg_invoice_collection_usd
+  display_name: 单均净回款（USD）
+  description: Average net collected cash per paid invoice (aggregate payments per
+    invoice_id FIRST, then AVG).
+  formula: AVG(per_invoice_net_collected_usd)
+  grain: invoice
+  time_field: invoices.issued_at
+  default_scope: invoices.status = 'paid'
+  required_tables:
+  - invoices
+  - invoice_payments
+  aliases:
+  - average invoice collection
+  - 单均净回款
+  - 平均每张发票回款
+  caveats:
+  - NEVER compute AVG(invoice_payments.amount_usd - refund_amount_usd) at payment-row
+    grain.
+- metric_id: addon_revenue_usd
+  display_name: 增值模块收入（USD）
+  description: Sum of invoice_line_items.amount_usd where item_type = 'addon' on paid
+    invoices.
+  formula: SUM(invoice_line_items.amount_usd) FILTER (WHERE item_type = 'addon')
+  grain: invoice
+  time_field: invoices.issued_at
+  default_scope: invoices.status = 'paid' AND invoice_line_items.item_type = 'addon'
+  required_tables:
+  - invoices
+  - invoice_line_items
+  aliases:
+  - addon revenue
+  - 增值模块收入
+  - 插件收入
+  caveats:
+  - Pre-aggregate invoice_line_items by invoice_id before joining invoice_payments.
+- metric_id: unique_paying_accounts
+  display_name: 独立付费客户数
+  description: Count of distinct accounts with at least one paid invoice in the requested
+    window.
+  formula: COUNT(DISTINCT invoices.account_id)
+  grain: account
+  time_field: invoices.issued_at
+  default_scope: invoices.status = 'paid'
+  required_tables:
+  - invoices
+  aliases:
+  - unique paying accounts
+  - 独立付费企业数
+  - 付费客户数
+  caveats:
+  - Use account_id (not subscription_id) since one account may own multiple subscriptions.

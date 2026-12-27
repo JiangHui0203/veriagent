@@ -8,6 +8,8 @@ from typing import Iterator, Optional
 
 import duckdb
 
+from ..core.sql_sandbox import sandbox_connection
+
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_DATA_DIR = PROJECT_DIR / "datasets" / "olistbr"
@@ -74,11 +76,7 @@ def resolve_database_path(database_path: Optional[Path] = None) -> Path:
 def read_only_connection(
     database_path: Optional[Path] = None,
 ) -> Iterator[duckdb.DuckDBPyConnection]:
-    connection = duckdb.connect(
-        str(resolve_database_path(database_path)),
-        read_only=True,
-        config={"enable_external_access": False},
-    )
+    connection = sandbox_connection(resolve_database_path(database_path))
     try:
         yield connection
     finally:

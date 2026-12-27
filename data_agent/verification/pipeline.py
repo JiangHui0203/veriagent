@@ -37,6 +37,7 @@ class VerificationPipeline:
         *,
         metric_ids: Iterable[str] = (),
         resolved_metrics: Optional[Iterable[dict[str, Any]]] = None,
+        question: Optional[str] = None,
     ) -> list[VerificationCheck]:
         """Run L1 + L2 + L3 checks on one executed SQL candidate."""
         checks: list[VerificationCheck] = []
@@ -109,6 +110,9 @@ class VerificationPipeline:
                 ast_scope,
                 resolved_metrics=resolved_metrics,
                 result=result,
+                question=question,
+                sql=sql,
+                db=self.db,
             )
         )
         return checks
@@ -146,7 +150,9 @@ class VerificationPipeline:
         candidates: list[dict[str, Any]],
         *,
         threshold: int,
+        refusal_threshold: Optional[int] = None,
         resolved_metrics: Optional[Iterable[dict[str, Any]]] = None,
+        question: Optional[str] = None,
         run_id: Optional[str] = None,
         trace_id: Optional[str] = None,
         task_id: Optional[str] = None,
@@ -154,7 +160,7 @@ class VerificationPipeline:
         candidates_summary: Optional[list[dict[str, Any]]] = None,
     ) -> tuple[dict[str, Any], dict[str, Any], str, list[VerificationCheck]]:
         """Run L4 consensus voting + full L1-L4 checks and issue an immutable AuditReceipt."""
-        route = self.router.decide(candidates, threshold)
+        route = self.router.decide(candidates, threshold, refusal_threshold=refusal_threshold)
         by_id = {c["sample"]: c for c in candidates}
         top = [by_id[i] for i in route["top2"]]
         primary = by_id[route["winner"]] if route["winner"] else (top or candidates)[0]
@@ -167,6 +173,7 @@ class VerificationPipeline:
                     primary.get("result"),
                     metric_ids=primary.get("metric_ids") or (),
                     resolved_metrics=resolved_metrics,
+                    question=question,
                 )
             )
         if primary.get("answer") and isinstance(primary["answer"], dict):
@@ -184,12 +191,17 @@ class VerificationPipeline:
                 level="L4_DELIVERY",
                 check_id="consensus_triage",
                 status="PASS" if route["decision"] in {GREEN, RED} else "WARN",
-                message=f"Triage decision={route['decision']} ({route['votes']}/{route['total']} votes, threshold={threshold}).",
+                message=(
+                    f"Triage decision={route['decision']} ({route['votes']}/{route['total']} votes, "
+                    f"threshold={threshold}, refusal_threshold={route['refusal_threshold']})."
+                ),
                 evidence={
                     "decision": route["decision"],
                     "votes": route["votes"],
                     "total": route["total"],
                     "threshold": threshold,
+                    "refusal_threshold": route["refusal_threshold"],
+                    "gap_votes": route.get("gap_votes", 0),
                 },
             )
         )

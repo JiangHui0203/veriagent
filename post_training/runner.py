@@ -344,6 +344,7 @@ class PostTrainingRunner:
             baseline_label=self.spec.parent_baseline_id,
             optimized_label=self.spec.experiment_id,
             catalog_dir=catalog_dir,
+            rescore_with_catalog=bool(catalog_dir),
         )
         apply_holm_bonferroni([comp])
 

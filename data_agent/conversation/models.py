@@ -46,12 +46,49 @@ FAILURE_CATEGORIES = frozenset(
 )
 
 
+def _coerce_constraint_item(item: Any) -> list[str]:
+    if item is None:
+        return []
+    if isinstance(item, str):
+        s = item.strip()
+        return [s] if s else []
+    if isinstance(item, (int, float)) and not isinstance(item, bool):
+        return [str(item)]
+    if isinstance(item, dict):
+        # Support structured LLM outputs like {"field": "state", "value": "SP"} or {"time_range": "2017"}
+        if "field" in item and "value" in item:
+            op = str(item.get("op") or item.get("operator") or "=").strip()
+            return [f"{item['field']} {op} {item['value']}".strip()]
+        if "from" in item and "to" in item:
+            return [f"{item['from']} -> {item['to']}".strip()]
+        parts = []
+        for k, v in item.items():
+            if v in (None, "", [], {}):
+                continue
+            if isinstance(v, list):
+                joined = ", ".join(str(x).strip() for x in v if x not in (None, ""))
+                if joined:
+                    parts.append(f"{k}: {joined}")
+            else:
+                parts.append(f"{k}: {v}")
+        return parts
+    return [str(item).strip()] if str(item).strip() else []
+
+
 def _str_list(val: Any, name: str) -> list[str]:
     if val is None:
         return []
-    if not isinstance(val, list) or any(not isinstance(x, str) for x in val):
-        raise ValueError(f"{name} must be a list of strings")
-    return [x.strip() for x in val if x.strip()]
+    if isinstance(val, str):
+        s = val.strip()
+        return [s] if s else []
+    if isinstance(val, dict):
+        return _coerce_constraint_item(val)
+    if isinstance(val, list):
+        out: list[str] = []
+        for x in val:
+            out.extend(_coerce_constraint_item(x))
+        return out
+    raise ValueError(f"{name} must be a list of strings")
 
 
 @dataclass
@@ -164,20 +201,40 @@ class IntentRoute:
         if intent not in VALID_INTENTS:
             raise ValueError(f"intent must be one of {sorted(VALID_INTENTS)}, got {intent!r}")
         standalone = payload.get("standalone_question", "")
+        if standalone is None:
+            standalone = ""
         if not isinstance(standalone, str):
             raise ValueError("standalone_question must be a string")
         requires_execution = payload.get("requires_execution", True)
+        if isinstance(requires_execution, str) and requires_execution.strip().lower() in {"true", "false"}:
+            requires_execution = requires_execution.strip().lower() == "true"
         if not isinstance(requires_execution, bool):
             raise ValueError("requires_execution must be a boolean")
         clarification_question = payload.get("clarification_question", "")
+        if clarification_question is None:
+            clarification_question = ""
         if not isinstance(clarification_question, str):
             raise ValueError("clarification_question must be a string")
 
         top_k_raw = payload.get("top_k")
+        if isinstance(top_k_raw, str) and top_k_raw.strip().isdigit():
+            top_k_raw = int(top_k_raw.strip())
+        if top_k_raw in (0, ""):
+            top_k_raw = None
         if top_k_raw is not None and (isinstance(top_k_raw, bool) or not isinstance(top_k_raw, int) or top_k_raw < 1):
             raise ValueError("top_k must be a positive integer or null")
 
-        opt_str = lambda k: (payload[k].strip() if isinstance(payload.get(k), str) and payload[k].strip() else None)
+        def opt_str(k: str) -> str | None:
+            v = payload.get(k)
+            if v is None:
+                return None
+            if isinstance(v, str):
+                return v.strip() or None
+            if isinstance(v, dict):
+                parts = _coerce_constraint_item(v)
+                return "; ".join(parts) if parts else None
+            return str(v).strip() or None
+
         opt_list = lambda k: (_str_list(payload[k], k) if payload.get(k) is not None else None)
 
         return cls(

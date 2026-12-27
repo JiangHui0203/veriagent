@@ -121,6 +121,30 @@ def test_binder_repair_twice_and_derived_final_contract(db):
     assert "second_missing" in bodies[3]["previous_sql"] and not responses
 
 
+def test_sample_runner_gracefully_sanitizes_malformed_sft_target_columns(db):
+    """SFT models not trained on target_columns may emit SQL formulas; SampleRunner must fall back cleanly."""
+    responses = [
+        {
+            "analysis": "count orders",
+            "metrics": ["order_count"],
+            "needed_tables": ["orders"],
+            "target_columns": ["period AS 2017_order_count", "(SELECT COUNT(*) FROM orders)"],
+        },
+        {"sql": "SELECT COUNT(*) AS order_count FROM orders", "reason": "count"},
+        {"answer": "1 order", "key_values": {"order_count": 1}},
+    ]
+
+    def transport(url, payload, headers, timeout):
+        return {"choices": [{"message": {"content": json.dumps(responses.pop(0))}}]}
+
+    client = BudgetClient(LLMConfig("http://localhost/v1", "", "sft-stub", temperature=0.6), transport=transport)
+    result = SampleRunner(db, client).sample("How many orders?", 1)
+    assert result["status"] == "verified"
+    assert result["analysis"]["sanitized_target_columns"] is True
+    assert result["target_columns"] == ["order_count"]
+    assert result["answer"] == {"order_count": 1}
+
+
 def test_vote_routing_and_handoff(db):
     a, b = "select 1 as order_count where 1=1", "select 2 as order_count where 1=2 or 1=1"
     samples = [candidate(i + 1, x, a if x == 1 else b) for i, x in enumerate([1, 1.0, 2, 2, 1])]
@@ -227,3 +251,85 @@ def test_analysis_cli_uses_saved_draws_and_legacy_mcnemar(tmp_path):
         paired = compare_runs(baseline, run / "thresholds" / f"{summary['threshold']}of5").mcnemar
         for key in ("fixed", "regressed", "p_value", "paired_count"):
             assert paired[key] == summary["mcnemar_vs_sft_v2"][key]
+
+
+def test_sample_runner_l3_verifier_in_the_loop_self_repair(tmp_path):
+    """L3 unfiltered_status_scope_conflict FAIL triggers bounded SQL repair and converges to verified PASS."""
+    db_path = tmp_path / "olist_mini.duckdb"
+    with duckdb.connect(str(db_path)) as con:
+        con.execute("CREATE TABLE orders (order_id VARCHAR, order_status VARCHAR, order_purchase_timestamp TIMESTAMP)")
+        con.execute("CREATE TABLE order_payments (order_id VARCHAR, payment_value DOUBLE)")
+        con.execute(
+            "INSERT INTO orders VALUES "
+            "('o1', 'delivered', TIMESTAMP '2017-03-01 10:00:00'), "
+            "('o2', 'canceled', TIMESTAMP '2017-03-02 10:00:00')"
+        )
+        con.execute("INSERT INTO order_payments VALUES ('o1', 100.0), ('o2', 50.0)")
+    mini_db = EvidenceDB(db_path)
+
+    bad_sql = (
+        "WITH p AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT COUNT(DISTINCT o.order_id) AS order_count, SUM(p.pv) AS payment_value "
+        "FROM orders o LEFT JOIN p ON o.order_id = p.order_id "
+        "WHERE o.order_status = 'delivered'"
+    )
+    fixed_sql = (
+        "WITH p AS (SELECT order_id, SUM(payment_value) AS pv FROM order_payments GROUP BY order_id) "
+        "SELECT COUNT(DISTINCT o.order_id) AS order_count, "
+        "SUM(CASE WHEN o.order_status = 'delivered' THEN p.pv END) AS payment_value "
+        "FROM orders o LEFT JOIN p ON o.order_id = p.order_id"
+    )
+    responses = [
+        {"analysis": "mixed scope", "metrics": ["order_count", "payment_value"], "needed_tables": ["orders", "order_payments"]},
+        {"sql": bad_sql, "reason": "initial"},
+        {"sql": fixed_sql, "reason": "repaired conditional aggregation"},
+        {"answer": "2 orders, delivered payment 100.0", "key_values": {"order_count": 2, "payment_value": 100.0}},
+    ]
+    seen_payloads = []
+
+    def transport(url, payload, headers, timeout):
+        seen_payloads.append(json.loads(payload["messages"][-1]["content"]))
+        return {"choices": [{"message": {"content": json.dumps(responses.pop(0))}}]}
+
+    client = BudgetClient(LLMConfig("http://localhost/v1", "", "test", temperature=0.0), transport=transport)
+    q = "统计 2017 年全部状态订单数以及已签收订单的客户支付金额。"
+    out = SampleRunner(mini_db, client, include_target_columns=False, enable_verifier_repair=True).sample(q, 1)
+    assert out["status"] == "verified"
+    assert out["repairs"] == 1
+    assert out["verifier_repair_triggers"] == 1
+    assert out["answer"] == {"order_count": 2, "payment_value": 100.0}
+    assert "unfiltered_status_scope_conflict" in seen_payloads[2]["diagnostic"]
+    assert all(chk["status"] != "FAIL" for chk in out["verification_checks"])
+
+
+def test_refusal_evidence_contextual_tables_and_bilingual_parens_zero_fp(db):
+    from veriagent.data_agent.harness.runtime import refusal_evidence
+
+    # Lowercase explicit table named in question & analysis_text (UA07 / UA11 pattern)
+    g1 = refusal_evidence(
+        "统计 2017 年在平台注册的卖家数量（使用 sellers 表）。",
+        "UNSUPPORTED: count of sellers",
+        db,
+        analysis_text="This requires the sellers table which does not exist.",
+    )
+    assert g1 is not None and g1["kind"] == "missing_identifier" and "sellers" in g1["requested"]
+
+    g2 = refusal_evidence(
+        "统计 2017 年退款最高的订单（使用 refunds 表或 order_refunds 表）。",
+        "UNSUPPORTED: refund amount",
+        db,
+        analysis_text="Neither refunds nor order_refunds exists in schema.",
+    )
+    assert g2 is not None and set(g2["requested"]) == {"order_refunds", "refunds"}
+
+    # Bilingual refusal with verbatim Chinese term inside parentheses (UA18 pattern)
+    g3 = refusal_evidence(
+        "统计 2017 年已签收订单的平均客户评分。",
+        "UNSUPPORTED: average customer rating (评分)",
+        db,
+    )
+    assert g3 is not None and g3["kind"] == "missing_metric_contract" and g3["requested"] == "评分"
+
+    # Zero-FP guard: existing table 'orders' or known metric '订单数' MUST NOT produce gap evidence
+    assert refusal_evidence("统计 2017 年订单（使用 orders 表）。", "UNSUPPORTED: orders", db, analysis_text="orders table") is None
+    assert refusal_evidence("统计 2017 年订单数。", "UNSUPPORTED: count (订单数)", db) is None

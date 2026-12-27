@@ -299,3 +299,58 @@ def test_sampling_macro_averages_over_eligible_tasks():
     assert metrics["4"] == {"task_count": 1, "pass_at_k": 1.0, "maj_at_k": 0.0}
     assert "sampling_at_k" not in aggregate_scores([])
     assert "sampling_at_k" not in aggregate_scores([_sample("A", model=m) for m in ("base", "sft")])
+
+
+def test_compare_runs_rescore_with_catalog_prevents_cross_catalog_phantom_gain(tmp_path):
+    """Historical v1 trace vs new v2 trace must be re-scored on the same catalog to prevent fake wins."""
+    cat_v2 = tmp_path / "catalog_v2"
+    cat_v2.mkdir()
+    (cat_v2 / "references.json").write_text(
+        json.dumps(
+            {
+                "TW15": {
+                    "task_id": "TW15",
+                    "category": "time_window",
+                    "difficulty": "medium",
+                    "is_answerable": True,
+                    "gold_result": {"avg_order_payment": 153.4782},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    base, opt = tmp_path / "base_v1", tmp_path / "opt_v2"
+    shared_exec = {"columns": ["avg_order_payment"], "rows": [[153.4782]]}
+    # Baseline trace was originally scored against stale v1 gold (so cached e2e_pass=False),
+    # while candidate trace was scored against v2 gold (cached e2e_pass=True) with the EXACT same output.
+    _write_jsonl(
+        base / "trace.jsonl",
+        [
+            {
+                **_sample("TW15", model="sft-v2", e2e_pass=False),
+                "exec_ok": True,
+                "exec_result": shared_exec,
+                "refusal_triggered": False,
+            }
+        ],
+    )
+    _write_jsonl(
+        opt / "trace.jsonl",
+        [
+            {
+                **_sample("TW15", model="dpo-v3", e2e_pass=True),
+                "exec_ok": True,
+                "exec_result": shared_exec,
+                "refusal_triggered": False,
+            }
+        ],
+    )
+
+    comp_raw = compare_runs(base, opt, catalog_dir=cat_v2, rescore_with_catalog=False)
+    assert comp_raw.net_fix_gain == 1  # Stale cached flags create phantom gain
+
+    comp_unified = compare_runs(base, opt, catalog_dir=cat_v2, rescore_with_catalog=True)
+    assert comp_unified.net_fix_gain == 0
+    assert comp_unified.baseline_metrics.e2e_pass_count == 1
+    assert comp_unified.optimized_metrics.e2e_pass_count == 1
+    assert comp_unified.fixed == [] and comp_unified.regressed == []

@@ -39,7 +39,9 @@ from .benchmark_scoring import (
     aggregate_by_category,
     aggregate_by_difficulty,
     aggregate_scores,
+    score_sample,
 )
+from .extended_catalog import load_extended_references
 from .core.stats import (
     exact_mcnemar_p_value,
     holm_bonferroni,
@@ -587,6 +589,61 @@ def _load_catalog_questions(catalog_dir: Optional[Path]) -> dict[str, str]:
     return out
 
 
+def _rescore_samples_with_catalog(
+    samples: list[dict],
+    catalog_dir: Optional[Path],
+) -> list[dict]:
+    """Re-score trace samples deterministically against a unified catalog references.json.
+
+    Prevents cross-catalog drift when comparing a historical baseline trace (e.g. v1)
+    against a newly evaluated candidate trace (e.g. v2).
+    """
+    if not catalog_dir:
+        return samples
+    refs_path = Path(catalog_dir) / "references.json"
+    if not refs_path.is_file():
+        return samples
+    refs = load_extended_references(Path(catalog_dir))
+    rescored: list[dict] = []
+    for sample in samples:
+        tid = str(sample.get("task_id") or "")
+        ref = refs.get(tid)
+        has_evidence = (
+            "exec_result" in sample
+            or "exec_ok" in sample
+            or "refusal_triggered" in sample
+        )
+        if ref is None or not has_evidence:
+            rescored.append(sample)
+            continue
+        is_answerable = bool(
+            ref.get("is_answerable")
+            if "is_answerable" in ref
+            else sample.get("is_answerable", True)
+        )
+        sc = score_sample(
+            task_id=tid,
+            is_answerable=is_answerable,
+            gold_result=ref.get("gold_result"),
+            refusal_triggered=bool(sample.get("refusal_triggered")),
+            exec_ok=bool(sample.get("exec_ok")),
+            exec_error=sample.get("exec_error"),
+            exec_result=sample.get("exec_result"),
+            semantic_violations=sample.get("semantic_violations") or [],
+            tool_calls=sample.get("tool_calls"),
+            agent_status=sample.get("agent_status"),
+            require_completion=False,
+        )
+        merged = dict(sample)
+        merged.update(sc)
+        if ref.get("category") and not merged.get("category"):
+            merged["category"] = ref["category"]
+        if ref.get("difficulty") and not merged.get("difficulty"):
+            merged["difficulty"] = ref["difficulty"]
+        rescored.append(merged)
+    return rescored
+
+
 def compare_runs(
     baseline_dir: Path,
     optimized_dir: Path,
@@ -595,6 +652,7 @@ def compare_runs(
     baseline_label: str = "Baseline",
     optimized_label: str = "Optimized",
     catalog_dir: Optional[Path] = None,
+    rescore_with_catalog: bool = False,
 ) -> RegressionComparison:
     """Compare two run directories and return a full RegressionComparison."""
     baseline_dir = Path(baseline_dir)
@@ -602,6 +660,10 @@ def compare_runs(
 
     base_samples, base_summary = _load_samples_from_dir(baseline_dir, model_name)
     opt_samples, opt_summary = _load_samples_from_dir(optimized_dir, model_name)
+
+    if rescore_with_catalog and catalog_dir is not None:
+        base_samples = _rescore_samples_with_catalog(base_samples, catalog_dir)
+        opt_samples = _rescore_samples_with_catalog(opt_samples, catalog_dir)
 
     inferred_base_model = (
         next((str(s["model"]) for s in base_samples if s.get("model")), None)

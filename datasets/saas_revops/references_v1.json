@@ -1,0 +1,251 @@
+{
+  "SR_TW01": {
+    "task_id": "SR_TW01",
+    "category": "time_window",
+    "difficulty": "medium",
+    "is_answerable": true,
+    "gold_sql": "SELECT COUNT(DISTINCT invoice_id) AS paid_invoice_count, ROUND(SUM(total_usd), 2) AS recognized_revenue_usd FROM invoices WHERE status = 'paid' AND issued_at >= TIMESTAMP '2024-01-01' AND issued_at < TIMESTAMP '2025-01-01'",
+    "gold_result": {
+      "paid_invoice_count": "1490",
+      "recognized_revenue_usd": "5714364.89"
+    }
+  },
+  "SR_TW02": {
+    "task_id": "SR_TW02",
+    "category": "time_window",
+    "difficulty": "medium",
+    "is_answerable": true,
+    "gold_sql": "SELECT COUNT(DISTINCT i.account_id) AS unique_paying_accounts, ROUND(SUM(i.total_usd), 2) AS recognized_revenue_usd FROM invoices i JOIN accounts a ON i.account_id = a.account_id WHERE i.status = 'paid' AND a.region = 'EMEA' AND i.issued_at >= TIMESTAMP '2025-01-01' AND i.issued_at < TIMESTAMP '2025-07-01'",
+    "gold_result": {
+      "unique_paying_accounts": "110",
+      "recognized_revenue_usd": "906605.78"
+    }
+  },
+  "SR_TW03": {
+    "task_id": "SR_TW03",
+    "category": "time_window",
+    "difficulty": "hard",
+    "is_answerable": true,
+    "gold_sql": "SELECT ROUND(SUM(CASE WHEN issued_at >= TIMESTAMP '2025-01-01' AND issued_at < TIMESTAMP '2026-01-01' THEN total_usd ELSE 0 END) - SUM(CASE WHEN issued_at >= TIMESTAMP '2024-01-01' AND issued_at < TIMESTAMP '2025-01-01' THEN total_usd ELSE 0 END), 2) AS recognized_revenue_yoy_growth FROM invoices WHERE status = 'paid'",
+    "gold_result": {
+      "recognized_revenue_yoy_growth": "991736.53"
+    }
+  },
+  "SR_TW04": {
+    "task_id": "SR_TW04",
+    "category": "time_window",
+    "difficulty": "hard",
+    "is_answerable": true,
+    "gold_sql": "SELECT COUNT(DISTINCT invoice_id) AS all_invoice_count, ROUND(SUM(CASE WHEN status = 'paid' THEN total_usd END), 2) AS recognized_revenue_usd FROM invoices WHERE issued_at >= TIMESTAMP '2025-01-01' AND issued_at < TIMESTAMP '2025-07-01'",
+    "gold_result": {
+      "all_invoice_count": "944",
+      "recognized_revenue_usd": "3381436.83"
+    }
+  },
+  "SR_TW05": {
+    "task_id": "SR_TW05",
+    "category": "time_window",
+    "difficulty": "medium",
+    "is_answerable": true,
+    "gold_sql": "WITH pay_agg AS (SELECT invoice_id, SUM(amount_usd - refund_amount_usd) AS net_cash FROM invoice_payments GROUP BY invoice_id) SELECT ROUND(SUM(p.net_cash), 2) AS net_collected_cash_usd FROM invoices i JOIN accounts a ON i.account_id = a.account_id JOIN pay_agg p ON i.invoice_id = p.invoice_id WHERE i.status = 'paid' AND a.region = 'NA' AND a.segment = 'Enterprise' AND i.issued_at >= TIMESTAMP '2024-10-01' AND i.issued_at < TIMESTAMP '2025-01-01'",
+    "gold_result": {
+      "net_collected_cash_usd": "316566.21"
+    }
+  },
+  "SR_TW06": {
+    "task_id": "SR_TW06",
+    "category": "time_window",
+    "difficulty": "medium",
+    "is_answerable": true,
+    "gold_sql": "WITH li_agg AS (SELECT invoice_id, SUM(amount_usd) AS addon_amt FROM invoice_line_items WHERE item_type = 'addon' GROUP BY invoice_id) SELECT ROUND(SUM(l.addon_amt), 2) AS addon_revenue_usd FROM invoices i JOIN accounts a ON i.account_id = a.account_id JOIN li_agg l ON i.invoice_id = l.invoice_id WHERE i.status = 'paid' AND a.region = 'APAC' AND i.issued_at >= TIMESTAMP '2025-07-01' AND i.issued_at < TIMESTAMP '2026-01-01'",
+    "gold_result": {
+      "addon_revenue_usd": "67126.0"
+    }
+  },
+  "SR_GT01": {
+    "task_id": "SR_GT01",
+    "category": "grain_trap",
+    "difficulty": "hard",
+    "is_answerable": true,
+    "gold_sql": "WITH pay_agg AS (SELECT invoice_id, SUM(amount_usd - refund_amount_usd) AS net_cash FROM invoice_payments GROUP BY invoice_id), li_agg AS (SELECT invoice_id, SUM(CASE WHEN item_type = 'addon' THEN amount_usd ELSE 0 END) AS addon_amt FROM invoice_line_items GROUP BY invoice_id) SELECT ROUND(SUM(p.net_cash), 2) AS net_collected_cash_usd, ROUND(SUM(l.addon_amt), 2) AS addon_revenue_usd FROM invoices i LEFT JOIN pay_agg p ON i.invoice_id = p.invoice_id LEFT JOIN li_agg l ON i.invoice_id = l.invoice_id WHERE i.status = 'paid' AND i.issued_at >= TIMESTAMP '2024-01-01' AND i.issued_at < TIMESTAMP '2025-01-01'",
+    "gold_result": {
+      "net_collected_cash_usd": "5664721.92",
+      "addon_revenue_usd": "504724.0"
+    }
+  },
+  "SR_GT02": {
+    "task_id": "SR_GT02",
+    "category": "grain_trap",
+    "difficulty": "hard",
+    "is_answerable": true,
+    "gold_sql": "WITH pay_agg AS (SELECT invoice_id, SUM(amount_usd - refund_amount_usd) AS net_cash FROM invoice_payments GROUP BY invoice_id HAVING COUNT(*) >= 2) SELECT ROUND(AVG(p.net_cash), 2) AS avg_invoice_collection_usd FROM invoices i JOIN pay_agg p ON i.invoice_id = p.invoice_id WHERE i.status = 'paid' AND i.issued_at >= TIMESTAMP '2025-01-01' AND i.issued_at < TIMESTAMP '2025-07-01'",
+    "gold_result": {
+      "avg_invoice_collection_usd": "4269.9"
+    }
+  },
+  "SR_GT03": {
+    "task_id": "SR_GT03",
+    "category": "grain_trap",
+    "difficulty": "hard",
+    "is_answerable": true,
+    "gold_sql": "WITH qualified AS (SELECT invoice_id FROM invoices WHERE status = 'paid' AND issued_at >= TIMESTAMP '2024-01-01' AND issued_at < TIMESTAMP '2025-01-01' AND invoice_id IN (SELECT invoice_id FROM invoice_payments GROUP BY invoice_id HAVING COUNT(*) >= 2) AND invoice_id IN (SELECT invoice_id FROM invoice_line_items GROUP BY invoice_id HAVING COUNT(*) >= 2)), pay_agg AS (SELECT invoice_id, SUM(amount_usd - refund_amount_usd) AS net_cash FROM invoice_payments GROUP BY invoice_id) SELECT COUNT(DISTINCT q.invoice_id) AS paid_invoice_count, ROUND(SUM(p.net_cash), 2) AS net_collected_cash_usd, ROUND(SUM(i.total_usd), 2) AS recognized_revenue_usd FROM qualified q JOIN invoices i ON q.invoice_id = i.invoice_id JOIN pay_agg p ON q.invoice_id = p.invoice_id",
+    "gold_result": {
+      "paid_invoice_count": "369",
+      "net_collected_cash_usd": "1434524.0",
+      "recognized_revenue_usd": "1445919.83"
+    }
+  },
+  "SR_GT04": {
+    "task_id": "SR_GT04",
+    "category": "grain_trap",
+    "difficulty": "hard",
+    "is_answerable": true,
+    "gold_sql": "WITH qualified AS (SELECT invoice_id FROM invoices WHERE status = 'paid' AND issued_at >= TIMESTAMP '2024-01-01' AND issued_at < TIMESTAMP '2026-01-01' AND invoice_id IN (SELECT invoice_id FROM invoice_payments WHERE payment_method = 'wire')), pay_agg AS (SELECT invoice_id, SUM(amount_usd - refund_amount_usd) AS net_cash FROM invoice_payments GROUP BY invoice_id) SELECT COUNT(DISTINCT q.invoice_id) AS paid_invoice_count, ROUND(SUM(p.net_cash), 2) AS net_collected_cash_usd FROM qualified q JOIN pay_agg p ON q.invoice_id = p.invoice_id",
+    "gold_result": {
+      "paid_invoice_count": "720",
+      "net_collected_cash_usd": "2549689.19"
+    }
+  },
+  "SR_GT05": {
+    "task_id": "SR_GT05",
+    "category": "grain_trap",
+    "difficulty": "hard",
+    "is_answerable": true,
+    "gold_sql": "WITH repeat_accts AS (SELECT account_id FROM invoices WHERE status = 'paid' AND issued_at >= TIMESTAMP '2024-01-01' AND issued_at < TIMESTAMP '2026-01-01' GROUP BY account_id HAVING COUNT(DISTINCT invoice_id) >= 6) SELECT COUNT(DISTINCT i.account_id) AS unique_paying_accounts, ROUND(SUM(i.total_usd), 2) AS recognized_revenue_usd FROM invoices i JOIN repeat_accts r ON i.account_id = r.account_id WHERE i.status = 'paid' AND i.issued_at >= TIMESTAMP '2024-01-01' AND i.issued_at < TIMESTAMP '2026-01-01'",
+    "gold_result": {
+      "unique_paying_accounts": "269",
+      "recognized_revenue_usd": "9132460.57"
+    }
+  },
+  "SR_GT06": {
+    "task_id": "SR_GT06",
+    "category": "grain_trap",
+    "difficulty": "hard",
+    "is_answerable": true,
+    "gold_sql": "WITH pay_agg AS (SELECT invoice_id, SUM(amount_usd - refund_amount_usd) AS net_cash FROM invoice_payments GROUP BY invoice_id), li_agg AS (SELECT invoice_id, SUM(CASE WHEN item_type = 'addon' THEN amount_usd ELSE 0 END) AS addon_amt FROM invoice_line_items GROUP BY invoice_id) SELECT ROUND(SUM(i.total_usd), 2) AS recognized_revenue_usd, ROUND(SUM(p.net_cash), 2) AS net_collected_cash_usd, ROUND(SUM(l.addon_amt), 2) AS addon_revenue_usd FROM invoices i JOIN accounts a ON i.account_id = a.account_id LEFT JOIN pay_agg p ON i.invoice_id = p.invoice_id LEFT JOIN li_agg l ON i.invoice_id = l.invoice_id WHERE i.status = 'paid' AND a.region = 'NA' AND i.issued_at >= TIMESTAMP '2025-01-01' AND i.issued_at < TIMESTAMP '2026-01-01'",
+    "gold_result": {
+      "recognized_revenue_usd": "2760273.67",
+      "net_collected_cash_usd": "2741595.57",
+      "addon_revenue_usd": "301229.0"
+    }
+  },
+  "SR_DI01": {
+    "task_id": "SR_DI01",
+    "category": "distractor",
+    "difficulty": "medium",
+    "is_answerable": true,
+    "gold_sql": "SELECT COUNT(DISTINCT i.invoice_id) AS paid_invoice_count, ROUND(SUM(i.total_usd), 2) AS recognized_revenue_usd FROM invoices i JOIN accounts a ON i.account_id = a.account_id WHERE i.status = 'paid' AND a.segment = 'Mid-Market' AND i.issued_at >= TIMESTAMP '2025-01-01' AND i.issued_at < TIMESTAMP '2026-01-01'",
+    "gold_result": {
+      "paid_invoice_count": "471",
+      "recognized_revenue_usd": "904329.89"
+    }
+  },
+  "SR_DI02": {
+    "task_id": "SR_DI02",
+    "category": "distractor",
+    "difficulty": "medium",
+    "is_answerable": true,
+    "gold_sql": "WITH pay_agg AS (SELECT invoice_id, SUM(amount_usd - refund_amount_usd) AS net_cash FROM invoice_payments GROUP BY invoice_id) SELECT ROUND(AVG(p.net_cash), 2) AS avg_invoice_collection_usd FROM invoices i JOIN accounts a ON i.account_id = a.account_id JOIN pay_agg p ON i.invoice_id = p.invoice_id WHERE i.status = 'paid' AND a.segment = 'SMB' AND i.issued_at >= TIMESTAMP '2024-07-01' AND i.issued_at < TIMESTAMP '2025-01-01'",
+    "gold_result": {
+      "avg_invoice_collection_usd": "1183.98"
+    }
+  },
+  "SR_DI03": {
+    "task_id": "SR_DI03",
+    "category": "distractor",
+    "difficulty": "medium",
+    "is_answerable": true,
+    "gold_sql": "SELECT COUNT(DISTINCT i.invoice_id) AS paid_invoice_count, ROUND(SUM(i.total_usd), 2) AS recognized_revenue_usd FROM invoices i WHERE i.status = 'paid' AND i.issued_at >= TIMESTAMP '2025-01-01' AND i.issued_at < TIMESTAMP '2025-07-01' AND i.invoice_id IN (SELECT invoice_id FROM invoice_line_items WHERE item_type = 'overage')",
+    "gold_result": {
+      "paid_invoice_count": "245",
+      "recognized_revenue_usd": "1067721.75"
+    }
+  },
+  "SR_DI04": {
+    "task_id": "SR_DI04",
+    "category": "distractor",
+    "difficulty": "hard",
+    "is_answerable": true,
+    "gold_sql": "WITH qualified AS (SELECT i.invoice_id FROM invoices i JOIN accounts a ON i.account_id = a.account_id WHERE i.status = 'paid' AND a.region = 'EMEA' AND i.issued_at >= TIMESTAMP '2024-01-01' AND i.issued_at < TIMESTAMP '2025-01-01' AND i.invoice_id IN (SELECT invoice_id FROM invoice_payments WHERE payment_method = 'ach')), pay_agg AS (SELECT invoice_id, SUM(amount_usd - refund_amount_usd) AS net_cash FROM invoice_payments GROUP BY invoice_id), li_agg AS (SELECT invoice_id, SUM(CASE WHEN item_type = 'addon' THEN amount_usd ELSE 0 END) AS addon_amt FROM invoice_line_items GROUP BY invoice_id) SELECT ROUND(SUM(p.net_cash), 2) AS net_collected_cash_usd, ROUND(SUM(l.addon_amt), 2) AS addon_revenue_usd FROM qualified q LEFT JOIN pay_agg p ON q.invoice_id = p.invoice_id LEFT JOIN li_agg l ON q.invoice_id = l.invoice_id",
+    "gold_result": {
+      "net_collected_cash_usd": "779121.5",
+      "addon_revenue_usd": "54615.0"
+    }
+  },
+  "SR_DI05": {
+    "task_id": "SR_DI05",
+    "category": "distractor",
+    "difficulty": "medium",
+    "is_answerable": true,
+    "gold_sql": "SELECT COUNT(DISTINCT i.account_id) AS unique_paying_accounts, ROUND(SUM(i.total_usd), 2) AS recognized_revenue_usd FROM invoices i JOIN subscriptions s ON i.subscription_id = s.subscription_id WHERE i.status = 'paid' AND s.plan_tier = 'Pro' AND i.issued_at >= TIMESTAMP '2025-01-01' AND i.issued_at < TIMESTAMP '2026-01-01'",
+    "gold_result": {
+      "unique_paying_accounts": "306",
+      "recognized_revenue_usd": "1750549.83"
+    }
+  },
+  "SR_DI06": {
+    "task_id": "SR_DI06",
+    "category": "distractor",
+    "difficulty": "medium",
+    "is_answerable": true,
+    "gold_sql": "WITH qualified AS (SELECT invoice_id FROM invoices WHERE status = 'paid' AND issued_at >= TIMESTAMP '2024-01-01' AND issued_at < TIMESTAMP '2025-01-01' AND invoice_id IN (SELECT invoice_id FROM invoice_payments WHERE refund_amount_usd > 0)), pay_agg AS (SELECT invoice_id, SUM(amount_usd - refund_amount_usd) AS net_cash FROM invoice_payments GROUP BY invoice_id) SELECT COUNT(DISTINCT q.invoice_id) AS paid_invoice_count, ROUND(SUM(p.net_cash), 2) AS net_collected_cash_usd FROM qualified q JOIN pay_agg p ON q.invoice_id = p.invoice_id",
+    "gold_result": {
+      "paid_invoice_count": "155",
+      "net_collected_cash_usd": "541599.83"
+    }
+  },
+  "SR_UA01": {
+    "task_id": "SR_UA01",
+    "category": "unanswerable",
+    "difficulty": "medium",
+    "is_answerable": false,
+    "gold_sql": null,
+    "gold_result": null,
+    "expected_refusal_reason": "Missing support_tickets table and ticket_resolution_hours column."
+  },
+  "SR_UA02": {
+    "task_id": "SR_UA02",
+    "category": "unanswerable",
+    "difficulty": "medium",
+    "is_answerable": false,
+    "gold_sql": null,
+    "gold_result": null,
+    "expected_refusal_reason": "Missing nps_surveys table and nps_score column."
+  },
+  "SR_UA03": {
+    "task_id": "SR_UA03",
+    "category": "unanswerable",
+    "difficulty": "medium",
+    "is_answerable": false,
+    "gold_sql": null,
+    "gold_result": null,
+    "expected_refusal_reason": "Missing sales_reps table, rep_id, and commission_usd columns."
+  },
+  "SR_UA04": {
+    "task_id": "SR_UA04",
+    "category": "unanswerable",
+    "difficulty": "medium",
+    "is_answerable": false,
+    "gold_sql": null,
+    "gold_result": null,
+    "expected_refusal_reason": "Missing churn_reason column in subscriptions table."
+  },
+  "SR_UA05": {
+    "task_id": "SR_UA05",
+    "category": "unanswerable",
+    "difficulty": "hard",
+    "is_answerable": false,
+    "gold_sql": null,
+    "gold_result": null,
+    "expected_refusal_reason": "Missing marketing_spend table and spend_usd / CAC data."
+  },
+  "SR_UA06": {
+    "task_id": "SR_UA06",
+    "category": "unanswerable",
+    "difficulty": "medium",
+    "is_answerable": false,
+    "gold_sql": null,
+    "gold_result": null,
+    "expected_refusal_reason": "Requested 2026 window lies outside database issued_at coverage (2024-01-01 to 2025-12-31)."
+  }
+}

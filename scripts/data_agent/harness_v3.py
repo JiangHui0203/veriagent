@@ -72,12 +72,39 @@ def parser():
             cmd.add_argument("--n-samples", type=int, default=5)
             cmd.add_argument("--temperature", type=float, default=0.6)
             cmd.add_argument("--threshold", type=int, help="default ceil(0.8 × N)")
+            cmd.add_argument(
+                "--refusal-threshold",
+                type=int,
+                default=None,
+                help="Independent RED refusal consensus threshold (default: None = unanimous identical gap)",
+            )
+            cmd.add_argument(
+                "--enable-verifier-repair",
+                action="store_true",
+                help="Enable L2/L3 Verifier-in-the-Loop SQL self-repair and online VerificationPipeline gate",
+            )
+            cmd.add_argument(
+                "--allow-custom-adapter",
+                action="store_true",
+                help="Allow custom adapters/catalogs (e.g. RPO-v4 on catalog_v2) while still logging SHA-256",
+            )
             cmd.add_argument("--tokenizer", type=Path, help="service tokenizer directory (Qwen chat template)")
             cmd.add_argument("--base-url", default="http://127.0.0.1:8000/v1")
             cmd.add_argument("--model", default=MODEL)
             cmd.add_argument("--resume", action="store_true")
             cmd.add_argument("--escalate-model")
             cmd.add_argument("--escalate-base-url", help="defaults to primary endpoint")
+            cmd.add_argument(
+                "--sft-native-analysis",
+                action="store_true",
+                help="Keep analysis output_schema aligned with SFT-v2 (omit optional target_columns prompt key)",
+            )
+            cmd.add_argument(
+                "--sample-workers",
+                type=int,
+                default=1,
+                help="Concurrent per-task sample threads for batched vLLM prefix-cache serving (default: 1)",
+            )
         if name == "analyze":
             cmd.add_argument("--thresholds", nargs="+", type=int, help="integer vote counts, default N down to majority")
     return p
@@ -85,8 +112,12 @@ def parser():
 
 def preflight(args):
     manifest, tasks = load_extended_tasks(args.catalog, args.database)
-    signature = json.loads(SFT.with_name("inputs.json").read_text())
     adapter_hash = sha(args.adapter / "adapter_model.safetensors")
+    if getattr(args, "allow_custom_adapter", False):
+        if len(tasks) != 88:
+            raise ValueError(f"Expected 88 tasks in catalog, got {len(tasks)}")
+        return manifest, tasks, adapter_hash
+    signature = json.loads(SFT.with_name("inputs.json").read_text())
     if signature["adapter"] != adapter_hash or signature["catalog_id"] != manifest["catalog_id"] or len(tasks) != 88:
         raise ValueError("SFT-v2 adapter or frozen 88-task fingerprint mismatch")
     return manifest, tasks, adapter_hash
@@ -119,27 +150,53 @@ def main(argv=None):
         print(f"{len(tasks)} tasks · catalog {manifest['catalog_id']} · adapter {adapter_hash}")
         return
     threshold = args.threshold if args.threshold is not None else (4 * args.n_samples + 4) // 5
+    refusal_threshold = getattr(args, "refusal_threshold", None)
+    enable_verifier_repair = bool(getattr(args, "enable_verifier_repair", False))
     if not 1 <= threshold <= args.n_samples or not 0 <= args.temperature <= 2:
         p.error("Require 1 <= threshold <= N and temperature in [0, 2]")
+    if refusal_threshold is not None and not 1 <= refusal_threshold <= args.n_samples:
+        p.error("Require 1 <= refusal-threshold <= N")
     db = EvidenceDB(args.database)
     config = LLMConfig(args.base_url.rstrip("/"), os.getenv("VLLM_API_KEY", "EMPTY"),
                        args.model, temperature=args.temperature, timeout_seconds=120)
     require_service(config)
     counter = local_counter(args.tokenizer) if args.tokenizer else conservative_tokens
-    sampler = SampleRunner(db, BudgetClient(config, counter))
+    include_target_columns = not bool(getattr(args, "sft_native_analysis", False))
+    sampler = SampleRunner(
+        db,
+        BudgetClient(config, counter),
+        include_target_columns=include_target_columns,
+        enable_verifier_repair=enable_verifier_repair,
+    )
     expert = None
     if args.escalate_model:
         url = (args.escalate_base_url or args.base_url).rstrip("/")
         key = os.getenv("HARNESS_ESCALATE_API_KEY", config.api_key if url == config.base_url else "")
         expert_config = LLMConfig(url, key, args.escalate_model, temperature=0, timeout_seconds=120)
-        expert = SampleRunner(db, BudgetClient(expert_config))
+        expert = SampleRunner(
+            db,
+            BudgetClient(expert_config),
+            enable_verifier_repair=enable_verifier_repair,
+        )
     settings = {"catalog_id": manifest["catalog_id"], "database_sha256": manifest["database_sha256"],
                 "adapter_sha256": adapter_hash, "model": args.model, "base_url": config.base_url,
                 "n_samples": args.n_samples, "temperature": args.temperature, "window": 8192,
-                "threshold": threshold, "escalate_model": args.escalate_model,
+                "threshold": threshold, "refusal_threshold": refusal_threshold,
+                "enable_verifier_repair": enable_verifier_repair,
+                "enable_verification_gate": enable_verifier_repair,
+                "escalate_model": args.escalate_model,
                 "escalate_base_url": expert.client.config.base_url if expert else None,
-                "tokenizer_sha256": sha(args.tokenizer / "tokenizer.json") if args.tokenizer else None}
-    run_tasks(args.run_dir, settings, tasks, sampler, escalate=expert, resume=args.resume)
+                "tokenizer_sha256": sha(args.tokenizer / "tokenizer.json") if args.tokenizer else None,
+                "include_target_columns": include_target_columns}
+    run_tasks(
+        args.run_dir,
+        settings,
+        tasks,
+        sampler,
+        escalate=expert,
+        resume=args.resume,
+        sample_workers=max(1, int(getattr(args, "sample_workers", 1))),
+    )
 
 
 if __name__ == "__main__":

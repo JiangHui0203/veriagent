@@ -44,12 +44,18 @@ class SQLSignature:
     tables: tuple[str, ...] = ()
     cte_names: tuple[str, ...] = ()
     has_preagg_cte: bool = False
+    has_unaggregated_multi_detail_join: bool = False
     output_aliases: tuple[str, ...] = ()
     time_columns: tuple[str, ...] = ()
     time_dates: tuple[str, ...] = ()
     time_operators: tuple[str, ...] = ()
     status_values: tuple[str, ...] = ()
+    global_status_values: tuple[str, ...] = ()
+    conditional_status_values: tuple[str, ...] = ()
+    has_unfiltered_orders_branch: bool = False
     filter_columns: tuple[str, ...] = ()
+    having_signatures: tuple[str, ...] = ()
+    group_by_columns: tuple[str, ...] = ()
     aggregations: tuple[str, ...] = ()
     join_count: int = 0
     has_group_by: bool = False
@@ -66,7 +72,11 @@ class SQLSignature:
             "time_dates": list(self.time_dates),
             "time_operators": list(self.time_operators),
             "status_values": list(self.status_values),
+            "global_status_values": list(self.global_status_values),
+            "conditional_status_values": list(self.conditional_status_values),
             "filter_columns": list(self.filter_columns),
+            "having_signatures": list(self.having_signatures),
+            "group_by_columns": list(self.group_by_columns),
             "aggregations": list(self.aggregations),
         }
 
@@ -132,6 +142,91 @@ def _extract_output_aliases(tree: exp.Expression) -> tuple[str, ...]:
     return tuple(aliases)
 
 
+_DETAIL_TABLES = frozenset(
+    {"order_payments", "order_items", "invoice_payments", "invoice_line_items"}
+)
+_LINK_KEY_COLS = frozenset({"order_id", "invoice_id", "subscription_id"})
+
+
+def _direct_select_tables(select: exp.Select) -> list[str]:
+    """Return physical/CTE source names directly in FROM / JOIN of `select` (not subqueries)."""
+    sources: list[str] = []
+    from_clause = select.args.get("from_")
+    if from_clause is not None and isinstance(from_clause.this, exp.Table):
+        sources.append((from_clause.this.name or "").strip().lower())
+    for j in select.args.get("joins") or ():
+        if isinstance(j.this, exp.Table):
+            sources.append((j.this.name or "").strip().lower())
+    return [s for s in sources if s]
+
+
+def _detect_unaggregated_multi_detail_join(tree: exp.Expression) -> bool:
+    """Detect any SELECT computing SUM/AVG while joining >=2 unaggregated 1:N detail sources."""
+    cte_is_preagg: dict[str, bool] = {}
+    cte_is_detail_multi: dict[str, bool] = {}
+
+    for cte in tree.find_all(exp.CTE):
+        alias = (cte.alias or "").strip().lower()
+        body = cte.this
+        if not alias or not isinstance(body, exp.Select):
+            continue
+        has_gb = body.args.get("group") is not None
+        has_dist = body.args.get("distinct") is not None
+        cte_is_preagg[alias] = bool(has_gb or has_dist)
+        direct_srcs = _direct_select_tables(body)
+        # A CTE is multi-row detail if it reads from a detail table (or another multi-row CTE)
+        # without GROUP BY or DISTINCT.
+        if not cte_is_preagg[alias] and any(
+            (s in _DETAIL_TABLES or cte_is_detail_multi.get(s, False)) for s in direct_srcs
+        ):
+            cte_is_detail_multi[alias] = True
+        else:
+            cte_is_detail_multi[alias] = False
+
+    for sel in tree.find_all(exp.Select):
+        has_sum_avg = any(
+            isinstance(agg, (exp.Sum, exp.Avg)) and agg.find_ancestor(exp.Select) is sel
+            for agg in sel.find_all((exp.Sum, exp.Avg))
+        )
+        if not has_sum_avg:
+            continue
+        direct_srcs = _direct_select_tables(sel)
+        unagg_detail = [
+            s
+            for s in direct_srcs
+            if (s in _DETAIL_TABLES or cte_is_detail_multi.get(s, False))
+            and not cte_is_preagg.get(s, False)
+        ]
+        if len(unagg_detail) >= 2:
+            return True
+    return False
+
+
+def _values_match_gold_ignoring_aliases(
+    generated_result: Optional[dict[str, Any]],
+    gold_result: Optional[dict[str, Any]],
+) -> bool:
+    """Return True if single-row generated numeric values match gold_result values regardless of aliases."""
+    if not isinstance(generated_result, dict) or not isinstance(gold_result, dict) or not gold_result:
+        return False
+    rows = generated_result.get("rows")
+    if not isinstance(rows, list) or len(rows) != 1:
+        return False
+    gen_vals = rows[0]
+    if not isinstance(gen_vals, list) or len(gen_vals) != len(gold_result):
+        return False
+    try:
+        g_nums = sorted(float(v) for v in gen_vals)
+        ref_nums = sorted(float(v) for v in gold_result.values())
+    except (TypeError, ValueError):
+        return False
+    for a, b in zip(g_nums, ref_nums):
+        tol = max(0.01, abs(b) * 1e-4)
+        if abs(a - b) > tol:
+            return False
+    return True
+
+
 def extract_sql_signature(sql: Optional[str]) -> SQLSignature:
     """Parse one DuckDB SQL query and extract normalized structural features."""
     if not sql or not sql.strip():
@@ -161,20 +256,18 @@ def extract_sql_signature(sql: Optional[str]) -> SQLSignature:
             tables.add(name)
 
     output_aliases = _extract_output_aliases(tree)
+    has_multi_detail_fanout = _detect_unaggregated_multi_detail_join(tree)
 
     time_cols: set[str] = set()
-    status_vals: set[str] = set()
+    global_status_vals: set[str] = set()
+    cond_status_vals: set[str] = set()
     filter_cols: set[str] = set()
     time_ops: set[str] = set()
+    having_sigs: set[str] = set()
+    group_by_cols: set[str] = set()
 
-    # Inspect predicates inside WHERE, HAVING, JOIN ON, and CASE WHEN.
-    pred_containers = (
-        list(tree.find_all(exp.Where))
-        + list(tree.find_all(exp.Having))
-        + list(tree.find_all(exp.If))
-        + list(tree.find_all(exp.Case))
-    )
     cmp_types = (exp.EQ, exp.NEQ, exp.GT, exp.GTE, exp.LT, exp.LTE, exp.Between, exp.In)
+    range_types = (exp.GT, exp.GTE, exp.LT, exp.LTE, exp.Between)
     op_labels = {
         exp.EQ: "=",
         exp.NEQ: "!=",
@@ -186,40 +279,85 @@ def extract_sql_signature(sql: Optional[str]) -> SQLSignature:
         exp.In: "IN",
     }
 
-    for container in pred_containers:
-        for col in container.find_all(exp.Column):
-            cname = _col_name(col)
-            if not cname:
-                continue
-            if _TIME_COL_RE.search(cname):
-                time_cols.add(cname)
-            elif _STATUS_COL_RE.search(cname):
-                pass
-            else:
-                filter_cols.add(cname)
+    # Collect ONLY predicate expressions: WHERE, HAVING, and `WHEN` conditions of CASE/IF (NEVER THEN/ELSE!).
+    where_nodes = list(tree.find_all(exp.Where))
+    having_nodes = list(tree.find_all(exp.Having))
+    cond_nodes = [if_node.this for if_node in tree.find_all(exp.If) if if_node.this is not None]
 
-        for node in container.find_all(cmp_types):
-            cols_in_node = [_col_name(c) for c in node.find_all(exp.Column)]
+    def _inspect_pred_node(node: exp.Expression, *, is_conditional: bool) -> None:
+        for cmp_node in node.find_all(cmp_types):
+            # Ignore LHS link column of `order_id IN (SELECT ...)` (the subquery's own WHERE/HAVING holds the real filter).
+            if isinstance(cmp_node, exp.In) and isinstance(cmp_node.args.get("query"), exp.Subquery):
+                continue
+            cols_in_node = [_col_name(c) for c in cmp_node.find_all(exp.Column) if _col_name(c)]
             lits_in_node = [
                 str(lit.this).strip().lower()
-                for lit in node.find_all(exp.Literal)
+                for lit in cmp_node.find_all(exp.Literal)
                 if lit.is_string
             ]
-            if any(_TIME_COL_RE.search(c) for c in cols_in_node) or any(
+            is_time_cmp = any(_TIME_COL_RE.search(c) for c in cols_in_node) or any(
                 _ISO_DATE_RE.search(s) for s in lits_in_node
-            ):
-                time_ops.add(op_labels.get(type(node), type(node).__name__))
-            if any(_STATUS_COL_RE.search(c) for c in cols_in_node):
+            )
+            if is_time_cmp:
+                time_ops.add(op_labels.get(type(cmp_node), type(cmp_node).__name__))
+                if isinstance(cmp_node, range_types):
+                    for c in cols_in_node:
+                        if _TIME_COL_RE.search(c):
+                            time_cols.add(c)
+            elif any(_STATUS_COL_RE.search(c) for c in cols_in_node):
+                target_set = cond_status_vals if is_conditional else global_status_vals
                 for val in lits_in_node:
-                    status_vals.add(val)
+                    target_set.add(val)
+            else:
+                for c in cols_in_node:
+                    if not _TIME_COL_RE.search(c) and not _STATUS_COL_RE.search(c) and c not in _LINK_KEY_COLS:
+                        filter_cols.add(c)
 
-    # Also catch EXTRACT(... FROM col) or strftime(col, ...) anywhere in the tree.
-    for col in tree.find_all(exp.Column):
-        cname = _col_name(col)
-        if _TIME_COL_RE.search(cname) and cname not in {"order_month", "order_quarter"}:
-            time_cols.add(cname)
+    for w in where_nodes:
+        _inspect_pred_node(w, is_conditional=False)
+    for h in having_nodes:
+        _inspect_pred_node(h, is_conditional=False)
+        having_sql = re.sub(r"\s+", "", h.this.sql(dialect="duckdb")).lower() if h.this is not None else ""
+        if having_sql:
+            parent_sel = h.find_ancestor(exp.Select)
+            srcs = tuple(sorted(_direct_select_tables(parent_sel))) if isinstance(parent_sel, exp.Select) else ()
+            having_sigs.add(f"{','.join(srcs)}:{having_sql}")
+    for c_node in cond_nodes:
+        _inspect_pred_node(c_node, is_conditional=True)
+
+    # Track whether the query genuinely has an all-status `orders` metric branch
+    # (i.e., `orders` is read without WHERE status filter AND at least one outer SELECT metric does NOT filter status).
+    has_unfiltered_orders_branch = False
+    top_select = tree if isinstance(tree, exp.Select) else tree.find(exp.Select)
+    all_outer_exprs_filter_status = False
+    if isinstance(top_select, exp.Select) and top_select.expressions:
+        all_outer_exprs_filter_status = all(
+            any(_STATUS_COL_RE.search(_col_name(c)) for c in expr.find_all(exp.Column))
+            for expr in top_select.expressions
+        )
+    if not all_outer_exprs_filter_status:
+        for sel in tree.find_all(exp.Select):
+            direct_srcs = _direct_select_tables(sel)
+            if "orders" in direct_srcs:
+                w = sel.args.get("where")
+                w_has_status = False
+                if w is not None:
+                    for cmp_node in w.find_all(cmp_types):
+                        if any(_STATUS_COL_RE.search(_col_name(c)) for c in cmp_node.find_all(exp.Column)):
+                            w_has_status = True
+                            break
+                if not w_has_status:
+                    has_unfiltered_orders_branch = True
+
+    # Extract GROUP BY columns cleanly across all scopes
+    for gb in tree.find_all(exp.Group):
+        for col in gb.find_all(exp.Column):
+            cname = _col_name(col)
+            if cname:
+                group_by_cols.add(cname)
 
     time_dates = sorted({m.group(1) for m in _ISO_DATE_RE.finditer(sql)})
+    status_vals = global_status_vals | cond_status_vals
 
     aggs: set[str] = set()
     for agg in tree.find_all(exp.AggFunc):
@@ -249,12 +387,18 @@ def extract_sql_signature(sql: Optional[str]) -> SQLSignature:
         tables=tuple(sorted(tables)),
         cte_names=tuple(sorted(cte_names)),
         has_preagg_cte=has_preagg_cte,
+        has_unaggregated_multi_detail_join=has_multi_detail_fanout,
         output_aliases=output_aliases,
         time_columns=tuple(sorted(time_cols)),
         time_dates=tuple(time_dates),
         time_operators=tuple(sorted(time_ops)),
         status_values=tuple(sorted(status_vals)),
+        global_status_values=tuple(sorted(global_status_vals)),
+        conditional_status_values=tuple(sorted(cond_status_vals)),
+        has_unfiltered_orders_branch=has_unfiltered_orders_branch,
         filter_columns=tuple(sorted(filter_cols)),
+        having_signatures=tuple(sorted(having_sigs)),
+        group_by_columns=tuple(sorted(group_by_cols)),
         aggregations=tuple(sorted(aggs)),
         join_count=len(joins),
         has_group_by=has_group_by,
@@ -344,12 +488,39 @@ def diff_sql_ast(
             )
         )
 
-    # 2. JOIN fanout / missing pre-aggregation CTE
-    multi_detail_tables = {"order_payments", "order_items"}
-    gold_uses_detail = bool(multi_detail_tables & set(gold_sig.tables))
+    # 1b. If every single numeric value already matches gold (ignoring column aliases),
+    # the root cause is purely an output column alias mismatch (not SQL logic).
+    if _values_match_gold_ignoring_aliases(generated_result, gold_result):
+        gen_cols = sorted(str(c).strip().lower() for c in (generated_result or {}).get("columns") or gen_sig.output_aliases)
+        gold_cols = sorted(str(k).strip().lower() for k in (gold_result or {}))
+        if gen_cols != gold_cols:
+            return ASTDiffReport(
+                parsed_both=True,
+                primary_sub_type="output_column_mismatch",
+                direct_cause=(
+                    f"Numeric values match gold exactly, but output column aliases differ "
+                    f"(generated={gen_cols} vs gold={gold_cols})."
+                ),
+                upstream_trigger="sql_generation emitted non-canonical column aliases despite correct numeric values",
+                is_eval_gold_suspect=False,
+                findings=(
+                    ASTDiffFinding(
+                        dimension="output_columns",
+                        sub_type="output_column_mismatch",
+                        severity="primary",
+                        summary=f"Numeric values match gold; column aliases differ ({gen_cols} vs {gold_cols}).",
+                        generated_value=gen_cols,
+                        gold_value=gold_cols,
+                    ),
+                ),
+                generated_signature=gen_sig,
+                gold_signature=gold_sig,
+            )
+
+    # 2. JOIN fanout: true per-scope unaggregated multi-detail join (replaces noisy has_preagg_cte heuristic)
     if (
         "JOIN_FANOUT" in violations
-        or (gold_sig.has_preagg_cte and not gen_sig.has_preagg_cte and gen_sig.join_count >= 1 and gold_uses_detail)
+        or (gen_sig.has_unaggregated_multi_detail_join and not gold_sig.has_unaggregated_multi_detail_join)
     ):
         findings.append(
             ASTDiffFinding(
@@ -357,11 +528,11 @@ def diff_sql_ast(
                 sub_type="join_fanout",
                 severity="primary",
                 summary=(
-                    "Gold SQL pre-aggregates one-to-many detail table(s) in a CTE before joining, "
-                    "whereas generated SQL joins without pre-aggregation."
+                    "Generated SQL joins multiple unaggregated one-to-many detail inputs while computing SUM/AVG, "
+                    "causing multiplicative row fanout."
                 ),
-                generated_value={"has_preagg_cte": gen_sig.has_preagg_cte, "join_count": gen_sig.join_count},
-                gold_value={"has_preagg_cte": gold_sig.has_preagg_cte, "join_count": gold_sig.join_count},
+                generated_value={"has_unaggregated_multi_detail_join": gen_sig.has_unaggregated_multi_detail_join, "join_count": gen_sig.join_count},
+                gold_value={"has_unaggregated_multi_detail_join": gold_sig.has_unaggregated_multi_detail_join, "join_count": gold_sig.join_count},
             )
         )
 
@@ -381,6 +552,23 @@ def diff_sql_ast(
                 summary=f"Generated SQL returned {row_cnt} rows instead of 1 aggregate row (wrong GROUP BY / unaggregated grain).",
                 generated_value={"returned_rows": row_cnt, "has_group_by": gen_sig.has_group_by},
                 gold_value={"returned_rows": 1, "has_group_by": gold_sig.has_group_by},
+            )
+        )
+
+    # 2c. Wrong GROUP BY entity key (e.g. grouping repeat buyers by customer_id instead of customer_unique_id)
+    gen_gb = set(gen_sig.group_by_columns)
+    gold_gb = set(gold_sig.group_by_columns)
+    if ("customer_unique_id" in gold_gb and "customer_unique_id" not in gen_gb and "customer_id" in gen_gb) or (
+        gold_gb and gen_gb and (gold_gb - gen_gb) and any(c.endswith("_unique_id") for c in (gold_gb - gen_gb))
+    ):
+        findings.append(
+            ASTDiffFinding(
+                dimension="group_by_grain",
+                sub_type="grain_aggregation_error",
+                severity="primary",
+                summary=f"GROUP BY entity key mismatch: generated={sorted(gen_gb)} vs gold={sorted(gold_gb)}.",
+                generated_value=sorted(gen_gb),
+                gold_value=sorted(gold_gb),
             )
         )
 
@@ -448,20 +636,52 @@ def diff_sql_ast(
             )
         )
 
-    # 6. Entity status filter mismatch
+    # 6. Entity status filter mismatch OR global WHERE status scope leakage into all-status metric
     gen_status = set(gen_sig.status_values)
     gold_status = set(gold_sig.status_values)
-    if gen_status != gold_status:
+    status_scope_leak = (
+        bool(gen_sig.global_status_values)
+        and not gen_sig.has_unfiltered_orders_branch
+        and gold_sig.has_unfiltered_orders_branch
+    )
+    mixed_state_scope_leak = status_scope_leak and "customer_state" in set(gen_sig.filter_columns)
+    if gen_status != gold_status or (status_scope_leak and not mixed_state_scope_leak):
         findings.append(
             ASTDiffFinding(
                 dimension="status_filter",
                 sub_type="missing_status_filter",
                 severity="primary",
                 summary=(
-                    f"Status filter mismatch: generated={sorted(gen_status)}, gold={sorted(gold_status)}."
+                    f"Global WHERE status filter {sorted(gen_sig.global_status_values)} leaked into all-status metric "
+                    f"(gold keeps an unfiltered orders branch with conditional status filtering)."
+                    if status_scope_leak
+                    else f"Status filter mismatch: generated={sorted(gen_status)}, gold={sorted(gold_status)}."
                 ),
-                generated_value=sorted(gen_status),
-                gold_value=sorted(gold_status),
+                generated_value={
+                    "global": sorted(gen_sig.global_status_values),
+                    "conditional": sorted(gen_sig.conditional_status_values),
+                },
+                gold_value={
+                    "global": sorted(gold_sig.global_status_values),
+                    "conditional": sorted(gold_sig.conditional_status_values),
+                },
+            )
+        )
+    elif mixed_state_scope_leak:
+        findings.append(
+            ASTDiffFinding(
+                dimension="filter_predicates",
+                sub_type="filter_predicate_mismatch",
+                severity="primary",
+                summary=(
+                    "Global WHERE status + state filters leaked into an all-status/all-state metric "
+                    "(gold isolates filtered sub-scope from unfiltered orders branch)."
+                ),
+                generated_value={
+                    "global_status": sorted(gen_sig.global_status_values),
+                    "filter_columns": sorted(gen_sig.filter_columns),
+                },
+                gold_value={"has_unfiltered_orders_branch": True},
             )
         )
 
@@ -470,33 +690,42 @@ def diff_sql_ast(
     gold_tables = set(gold_sig.tables)
     missing_tables = sorted(gold_tables - gen_tables)
     extra_tables = sorted(gen_tables - gold_tables)
+    benign_customers_omission = (
+        missing_tables == ["customers"]
+        and not extra_tables
+        and not any(c.startswith("customer_") for c in gold_sig.filter_columns)
+    )
     if missing_tables or extra_tables:
-        # Ignore benign join to `customers` in gold when customer columns are unused (e.g. legacy TW01)
         findings.append(
             ASTDiffFinding(
                 dimension="tables",
                 sub_type="table_join_mismatch",
-                severity="secondary" if (missing_tables == ["customers"] and not extra_tables) else "primary",
+                severity="secondary" if benign_customers_omission else "primary",
                 summary=f"Physical tables differ: missing={missing_tables}, extra={extra_tables}.",
                 generated_value=sorted(gen_tables),
                 gold_value=sorted(gold_tables),
             )
         )
 
-    # 8. Other WHERE/HAVING filter columns
+    # 8. Other WHERE/HAVING filter columns or HAVING predicate mismatch
     gen_fcols = set(gen_sig.filter_columns)
     gold_fcols = set(gold_sig.filter_columns)
     missing_fcols = sorted(gold_fcols - gen_fcols)
     extra_fcols = sorted(gen_fcols - gold_fcols)
-    if missing_fcols or extra_fcols:
+    gen_having = set(gen_sig.having_signatures)
+    gold_having = set(gold_sig.having_signatures)
+    if missing_fcols or extra_fcols or gen_having != gold_having:
         findings.append(
             ASTDiffFinding(
                 dimension="filter_predicates",
                 sub_type="filter_predicate_mismatch",
                 severity="primary",
-                summary=f"Business filter columns differ: missing={missing_fcols}, extra={extra_fcols}.",
-                generated_value=sorted(gen_fcols),
-                gold_value=sorted(gold_fcols),
+                summary=(
+                    f"Business filter predicates differ: missing_cols={missing_fcols}, extra_cols={extra_fcols}, "
+                    f"gen_having={sorted(gen_having)}, gold_having={sorted(gold_having)}."
+                ),
+                generated_value={"filter_columns": sorted(gen_fcols), "having": sorted(gen_having)},
+                gold_value={"filter_columns": sorted(gold_fcols), "having": sorted(gold_having)},
             )
         )
 
@@ -508,7 +737,7 @@ def diff_sql_ast(
             ASTDiffFinding(
                 dimension="aggregations",
                 sub_type="grain_aggregation_error",
-                severity="primary",
+                severity="secondary",
                 summary=f"Aggregation functions differ: generated={sorted(gen_aggs)}, gold={sorted(gold_aggs)}.",
                 generated_value=sorted(gen_aggs),
                 gold_value=sorted(gold_aggs),
@@ -537,21 +766,39 @@ def diff_sql_ast(
             gold_signature=gold_sig,
         )
 
-    # Priority ordering for primary root cause selection
+    # Priority ordering for primary root cause selection:
+    # Prefer `primary`-severity findings over `secondary` hygiene diffs.
+    # If missing physical table cleanly accounts for missing filter columns (and no extra hallucinated filter),
+    # prefer `table_join_mismatch` over `filter_predicate_mismatch`.
+    table_caused_filter = (
+        bool(missing_tables)
+        and not extra_fcols
+        and gen_having == gold_having
+        and missing_tables == ["customers"]
+        and missing_fcols == ["customer_state"]
+    )
     priority = [
         "eval_gold_time_boundary_bug",
         "join_fanout",
         "wrong_time_column",
         "missing_status_filter",
-        "filter_predicate_mismatch",
-        "grain_aggregation_error",
         "time_boundary_mismatch",
+        *(["table_join_mismatch", "filter_predicate_mismatch"] if table_caused_filter else ["filter_predicate_mismatch", "table_join_mismatch"]),
+        "grain_aggregation_error",
         "output_column_mismatch",
-        "table_join_mismatch",
         "numeric_formula_mismatch",
     ]
-    by_sub = {f.sub_type: f for f in findings}
-    primary = next((by_sub[s] for s in priority if s in by_sub), findings[0])
+    # Note: multi-row / wrong GROUP BY grain errors outrank incidental HAVING/filter diffs
+    primary_findings = [f for f in findings if f.severity == "primary"] or findings
+    if any(f.dimension in {"result_grain", "group_by_grain"} for f in primary_findings) and not any(
+        f.sub_type in {"eval_gold_time_boundary_bug", "join_fanout"} for f in primary_findings
+    ):
+        primary = next(f for f in primary_findings if f.dimension in {"result_grain", "group_by_grain"})
+    else:
+        by_sub: dict[str, ASTDiffFinding] = {}
+        for f in primary_findings:
+            by_sub.setdefault(f.sub_type, f)
+        primary = next((by_sub[s] for s in priority if s in by_sub), primary_findings[0])
 
     # Determine upstream trigger from secondary structural clues
     upstream: Optional[str] = None

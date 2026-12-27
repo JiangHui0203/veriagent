@@ -1,4 +1,5 @@
 """Persist individual draws before voting. A stopped job can resume between draws."""
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import fcntl
 import json
 import os
@@ -7,6 +8,8 @@ from pathlib import Path
 
 from .audit_receipt import build_receipt, render_markdown
 from .routing import GREEN, YELLOW, decide
+from ..tools.metric_search import METRICS
+from ..verification.pipeline import VerificationPipeline
 
 
 def save(path, value):
@@ -38,7 +41,11 @@ def run_directory(directory, config, resume):
         os.close(fd)
 
 
-def run_tasks(directory, config, tasks, sampler, *, escalate=None, resume=False):
+def run_tasks(directory, config, tasks, sampler, *, escalate=None, resume=False, sample_workers: int = 1):
+    if sample_workers > 1:
+        # Warm up cached schema & coverage metadata before spawning worker threads.
+        _ = sampler.db.schema
+        _ = sampler.db.coverage()
     with run_directory(directory, config, resume):
         for task in tasks:
             key, question = task["task_id"], task["question"]
@@ -55,15 +62,58 @@ def run_tasks(directory, config, tasks, sampler, *, escalate=None, resume=False)
                 row = json.loads(partial.read_text()) if partial.exists() else {
                     "task_id": key, "question": question, "candidates": []}
                 candidates = row["candidates"]
-                for i in range(len(candidates) + 1, config["n_samples"] + 1):
-                    candidates.append(sampler.sample(question, i))
-                    save(partial, row)
-                route = row["route"] = decide(candidates, config["threshold"])
+                existing_ids = {c["sample"] for c in candidates}
+                remaining = [i for i in range(1, config["n_samples"] + 1) if i not in existing_ids]
+                if sample_workers <= 1 or len(remaining) <= 1:
+                    for i in remaining:
+                        candidates.append(sampler.sample(question, i))
+                        save(partial, row)
+                else:
+                    with ThreadPoolExecutor(max_workers=min(sample_workers, len(remaining))) as pool:
+                        futures = {pool.submit(sampler.sample, question, i): i for i in remaining}
+                        for fut in as_completed(futures):
+                            candidates.append(fut.result())
+                            candidates.sort(key=lambda c: c["sample"])
+                            save(partial, row)
+                candidates.sort(key=lambda c: c["sample"])
+                refusal_threshold = config.get("refusal_threshold")
+                use_vp = bool(config.get("enable_verification_gate", False))
                 by_id = {c["sample"]: c for c in candidates}
-                top = [by_id[i] for i in route["top2"]]
-                primary = by_id[route["winner"]] if route["winner"] else (top or candidates)[0]
-                row["receipt"] = build_receipt(primary, sampler.db, decision=route["decision"],
-                    votes=route["votes"], total=len(candidates), alternatives=top if route["decision"] == YELLOW else [])
+                if use_vp:
+                    verifier = VerificationPipeline(sampler.db, mode="strict")
+                    resolved_metrics = [
+                        METRICS[mid]
+                        for mid in {m for c in candidates for m in (c.get("metric_ids") or [])}
+                        if mid in METRICS
+                    ]
+                    route, receipt, _, _ = verifier.finalize_delivery(
+                        candidates,
+                        threshold=config["threshold"],
+                        refusal_threshold=refusal_threshold,
+                        resolved_metrics=resolved_metrics or None,
+                        question=question,
+                        task_id=key,
+                    )
+                    row["route"] = route
+                    row["receipt"] = receipt
+                    top = [by_id[i] for i in route["top2"]]
+                    primary = by_id[route["winner"]] if route["winner"] else (top or candidates)[0]
+                else:
+                    route = row["route"] = decide(
+                        candidates,
+                        config["threshold"],
+                        refusal_threshold=refusal_threshold,
+                    )
+                    top = [by_id[i] for i in route["top2"]]
+                    primary = by_id[route["winner"]] if route["winner"] else (top or candidates)[0]
+                    row["receipt"] = build_receipt(
+                        primary,
+                        sampler.db,
+                        decision=route["decision"],
+                        votes=route["votes"],
+                        total=len(candidates),
+                        alternatives=top if route["decision"] == YELLOW else [],
+                    )
                 row["answer"] = primary.get("answer") if route["decision"] == GREEN else None
                 row["delivery"] = {"source": "primary", "decision": route["decision"]}
                 if escalate and route["decision"] == YELLOW:

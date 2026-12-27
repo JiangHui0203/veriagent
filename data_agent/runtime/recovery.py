@@ -73,6 +73,25 @@ class RecoveryManager:
         )
 
     @staticmethod
+    def summarize_verification_failures(
+        checks: list[dict[str, Any]],
+        *,
+        levels: tuple[str, ...] = ("L2_LOGIC", "L3_SEMANTIC"),
+    ) -> Optional[str]:
+        """Format blocking L2/L3 verification FAIL checks into a concise SQL repair diagnostic."""
+        allowed = set(levels)
+        failed = [
+            c
+            for c in checks
+            if c.get("level") in allowed and c.get("status") == "FAIL"
+        ]
+        if not failed:
+            return None
+        lines = [f"[{c.get('level')}:{c.get('check_id')}] {c.get('message')}" for c in failed]
+        label = "/".join(sorted({str(c.get("level")) for c in failed}))
+        return f"Deterministic {label} verification failed: " + " ; ".join(lines)
+
+    @staticmethod
     def summarize_l2_failures(checks: list[dict[str, Any]]) -> Optional[str]:
         """Format blocking L2 check failures into a concise deterministic repair diagnostic."""
         failed = [c for c in checks if c.get("level") == "L2_LOGIC" and c.get("status") == "FAIL"]

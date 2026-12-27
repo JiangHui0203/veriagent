@@ -32,7 +32,7 @@ def paired(before, after):
             "p_value": exact_mcnemar_p_value(fixed, regressed)}
 
 
-def evaluate(records, refs, thresholds, baseline, expert):
+def evaluate(records, refs, thresholds, baseline, expert, *, refusal_threshold=None):
     if not records or records.keys() != refs.keys() or refs.keys() != baseline.keys() or refs.keys() != expert.keys():
         raise ValueError("Scoring requires identical task IDs in all inputs")
     n = len(next(iter(records.values()))["candidates"])
@@ -61,7 +61,7 @@ def evaluate(records, refs, thresholds, baseline, expert):
         green = yellow = red = green_hits = handoff_hits = 0
         outcomes, routed, details = {}, {}, {}
         for key, row in records.items():
-            route = decide(row["candidates"], threshold)
+            route = decide(row["candidates"], threshold, refusal_threshold=refusal_threshold)
             decision = route["decision"]
             correct = scores[key].get(route["winner"], False)
             green += decision == GREEN

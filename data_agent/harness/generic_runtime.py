@@ -273,6 +273,8 @@ class GenericSampleRunner:
         timeout: float = 5.0,
         max_repairs: int = 2,
         enable_l2_repair: bool = False,
+        enable_l3_repair: bool = False,
+        enable_verifier_repair: bool = False,
         json_repair_attempts: int = 2,
     ) -> None:
         self.workspace = workspace
@@ -281,10 +283,17 @@ class GenericSampleRunner:
         self.profile = workspace.load_profile()
         self.metric_store = workspace.metric_store()
         self.max_repairs = max_repairs
-        self.enable_l2_repair = enable_l2_repair
+        self.enable_l2_repair = bool(enable_l2_repair or enable_verifier_repair)
+        self.enable_l3_repair = bool(enable_l3_repair or enable_verifier_repair)
         self.json_repair_attempts = json_repair_attempts
         self._recovery = RecoveryManager(max_repairs=max_repairs)
         self._count_tokens = getattr(client, "count_tokens", conservative_tokens)
+        self._verifier = VerificationPipeline(
+            self.db,
+            mode="generic",
+            detail_tables=self.detail_tables,
+            unique_parent_tables=self.unique_parent_tables or None,
+        )
 
     @property
     def detail_tables(self) -> list[str]:
@@ -435,22 +444,32 @@ class GenericSampleRunner:
                         if all(all(v is None for v in row) for row in result["rows"]):
                             raise ValueError("Query returned all-NULL rows.")
 
-                    l2_checks = [
+                    v_checks = [
                         chk.to_dict()
-                        for chk in run_l2_structural_checks(
+                        for chk in self._verifier.verify_sql_candidate(
                             query,
-                            self.db,
-                            result=result,
+                            result,
                             metric_ids=c["metric_ids"],
-                            detail_tables=self.detail_tables,
-                            unique_parent_tables=self.unique_parent_tables or None,
+                            resolved_metrics=resolved_metrics or None,
+                            question=question,
                         )
                     ]
-                    c["l2_checks"] = l2_checks
+                    c["verification_checks"] = v_checks
+                    entry["verification_checks"] = v_checks
+                    c["l2_checks"] = [chk for chk in v_checks if chk.get("level") == "L2_LOGIC"]
+                    repair_levels: list[str] = []
                     if self.enable_l2_repair:
-                        l2_diag = self._recovery.summarize_l2_failures(l2_checks)
-                        if l2_diag is not None and attempt < self.max_repairs:
-                            raise ValueError(l2_diag)
+                        repair_levels.append("L2_LOGIC")
+                    if self.enable_l3_repair:
+                        repair_levels.append("L3_SEMANTIC")
+                    if repair_levels and attempt < self.max_repairs:
+                        v_diag = self._recovery.summarize_verification_failures(
+                            v_checks,
+                            levels=tuple(repair_levels),
+                        )
+                        if v_diag is not None:
+                            c["verifier_repair_triggers"] = c.get("verifier_repair_triggers", 0) + 1
+                            raise ValueError(v_diag)
                     break
                 except ERRORS as exc:
                     diagnostic = entry["error"] = str(exc)
@@ -501,9 +520,14 @@ class GenericSampleRunner:
 _GENERIC_ROUTER = ConsensusRouter(mode="generic")
 
 
-def decide_generic(candidates: list[dict[str, Any]], threshold: int) -> dict[str, Any]:
+def decide_generic(
+    candidates: list[dict[str, Any]],
+    threshold: int,
+    *,
+    refusal_threshold: int | None = None,
+) -> dict[str, Any]:
     """Execution voting for generic workspaces (delegates to unified ConsensusRouter)."""
-    return _GENERIC_ROUTER.decide(candidates, threshold)
+    return _GENERIC_ROUTER.decide(candidates, threshold, refusal_threshold=refusal_threshold)
 
 
 def summarize_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
@@ -532,6 +556,7 @@ def analyze_question(
     *,
     n_samples: int = 3,
     threshold: int | None = None,
+    refusal_threshold: int | None = None,
     escalate_client: Any = None,
     timeout: float = 5.0,
     on_event: Callable[[dict[str, Any]], None] | None = None,
@@ -543,6 +568,8 @@ def analyze_question(
     turn_id: str | None = None,
     versions: dict[str, Any] | None = None,
     enable_l2_repair: bool = False,
+    enable_l3_repair: bool = False,
+    enable_verifier_repair: bool = False,
 ) -> dict[str, Any]:
     """Run end-to-end verifiable analysis (sampling + voting + audit receipt) on any Workspace."""
     if n_samples < 1:
@@ -591,6 +618,8 @@ def analyze_question(
         client,
         timeout=timeout,
         enable_l2_repair=enable_l2_repair,
+        enable_l3_repair=enable_l3_repair,
+        enable_verifier_repair=enable_verifier_repair,
     )
     emit(
         "started",
@@ -656,7 +685,9 @@ def analyze_question(
     route, primary_receipt, primary_receipt_markdown, verification_check_objs = verifier.finalize_delivery(
         candidates,
         threshold=vote_threshold,
+        refusal_threshold=refusal_threshold,
         resolved_metrics=resolved_metric_specs or None,
+        question=question,
         run_id=effective_run_id,
         trace_id=effective_trace_id,
         task_id=effective_task_id,
@@ -723,6 +754,8 @@ def analyze_question(
             escalate_client,
             timeout=timeout,
             enable_l2_repair=enable_l2_repair,
+            enable_l3_repair=enable_l3_repair,
+            enable_verifier_repair=enable_verifier_repair,
         )
         expert = expert_sampler.sample(question, 1, handoff=handoff)
         expert_metrics = list(resolved_metric_specs)
@@ -736,6 +769,7 @@ def analyze_question(
             [expert],
             threshold=1,
             resolved_metrics=expert_metrics or None,
+            question=question,
             run_id=effective_run_id,
             trace_id=effective_trace_id,
             task_id=effective_task_id,

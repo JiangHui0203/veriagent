@@ -9,7 +9,7 @@ from typing import Any, Mapping, Optional, Sequence
 
 from ..core.contracts import BadCaseRecord
 from ..core.ids import new_bad_case_id
-from .ast_diff_rca import ASTDiffReport, diff_sql_ast
+from .ast_diff_rca import ASTDiffReport, _values_match_gold_ignoring_aliases, diff_sql_ast
 from .fix_router import FixRouter
 from .taxonomy import lookup_taxonomy
 
@@ -112,8 +112,16 @@ def analyze_sample_failure(
     direct_cause = ""
     upstream_trigger: Optional[str] = None
 
-    # 1. Explicit infrastructure / runtime errors
-    if agent_error_type in {"LLM_API_ERROR", "MCP_SESSION_ERROR", "RETRIEVER_ERROR"} or rag_attr == "infrastructure_failure":
+    # 1. Refusal boundary error that already progressed past analysis into SQL generation/execution
+    # takes precedence over downstream final-answer transport errors (e.g., 200-row prompt overflow on unanswerable task).
+    if failure_mode == "missed_refusal" and (generated_sql or sample.get("exec_result") is not None):
+        sub_type = "missed_refusal"
+        detected_stage = "offline_scoring"
+        expected_reason = (reference or {}).get("expected_refusal_reason") or "unanswerable task"
+        direct_cause = f"Model answered an unanswerable task instead of refusing ({expected_reason})."
+        upstream_trigger = "analysis stage did not trigger STOP_WITH_DATA_GAP"
+    # 1b. Explicit infrastructure / runtime errors
+    elif agent_error_type in {"LLM_API_ERROR", "MCP_SESSION_ERROR", "RETRIEVER_ERROR"} or rag_attr == "infrastructure_failure":
         sub_type = "llm_api_error"
         detected_stage = "runtime"
         direct_cause = f"Runtime/API failure ({agent_error_type or 'INFRA'}): {agent_error[:240]}"
@@ -178,7 +186,15 @@ def analyze_sample_failure(
             upstream_trigger = "sql_generation produced invalid DuckDB SQL or type mismatch"
     # 5. Final answer grounding / alias rejection when SQL itself matched gold numerically (or no SQL/gold to diff)
     elif agent_error_type in {"FINAL_ANSWER_MISMATCH", "UNGROUNDED_ANSWER"} and (
-        sample.get("result_matched") is True or not (generated_sql and gold_sql)
+        sample.get("result_matched") is True
+        or not (generated_sql and gold_sql)
+        or (
+            _values_match_gold_ignoring_aliases(sample.get("exec_result"), gold_result)
+            and any(
+                str(c).lower().endswith(("_p1", "_p2", "_h1", "_h2", "_1", "_2", "_2017", "_2018"))
+                for c in ((sample.get("exec_result") or {}).get("columns") or ())
+            )
+        )
     ):
         detected_stage = "final_answer"
         sub_type = "ungrounded_answer" if agent_error_type == "UNGROUNDED_ANSWER" else "answer_alias_or_value_mismatch"

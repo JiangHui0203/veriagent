@@ -18,7 +18,17 @@ results/
 
 # 数据集与大文件目录（避免触发 GitHub 100MB 限制）
 data/
-datasets/
+datasets/*
+!datasets/rca_benchmark/
+datasets/rca_benchmark/*
+!datasets/rca_benchmark/rca_gold_v1.jsonl
+!datasets/saas_revops/
+datasets/saas_revops/*
+!datasets/saas_revops/tasks_v1.jsonl
+!datasets/saas_revops/references_v1.json
+!datasets/saas_revops/metrics.yaml
+!datasets/saas_revops/metrics.json
+!datasets/saas_revops/manifest.json
 workspaces/
 
 # 前端依赖与构建产物

@@ -16,8 +16,8 @@ def clusters(candidates, *, executed=False):
     return _STRICT_ROUTER.clusters(candidates, executed=executed)
 
 
-def decide(candidates, threshold):
-    return _STRICT_ROUTER.decide(candidates, threshold)
+def decide(candidates, threshold, *, refusal_threshold=None):
+    return _STRICT_ROUTER.decide(candidates, threshold, refusal_threshold=refusal_threshold)
 
 
 __all__ = ["GREEN", "RED", "YELLOW", "clusters", "decide", "normalized"]

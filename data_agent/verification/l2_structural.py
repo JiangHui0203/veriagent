@@ -227,11 +227,12 @@ def run_l2_structural_checks(
                 if pk_cols and used_cols and pk_cols.intersection(used_cols):
                     continue
                 effective_detail_inputs.append(alias)
-            if len(effective_detail_inputs) >= 2 and not set(effective_detail_inputs).issubset(preagg_protected):
+            unaggregated_detail_inputs = [a for a in effective_detail_inputs if a not in preagg_protected]
+            if len(unaggregated_detail_inputs) >= 2:
                 fanout_scopes.append(
                     {
                         "scope": shape["scope"],
-                        "detail_inputs": effective_detail_inputs,
+                        "detail_inputs": unaggregated_detail_inputs,
                         "inputs": inputs,
                     }
                 )

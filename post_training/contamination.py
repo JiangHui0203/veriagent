@@ -171,6 +171,21 @@ def build_full_contamination_guard(
             ],
         )
 
+    saas_path = PROJECT_DIR / "datasets" / "saas_revops" / "tasks_v1.jsonl"
+    if saas_path.is_file():
+        saas_rows = [
+            json.loads(line)
+            for line in saas_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        guard.register_suite(
+            "saas_revops_v1",
+            [
+                {"task_id": r["task_id"], "question": r["question"], "is_answerable": False}
+                for r in saas_rows
+            ],
+        )
+
     return guard
 
 

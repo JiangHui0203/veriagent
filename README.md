@@ -23,8 +23,13 @@
 | **3. MCP 原生工具调用** | 独立 stdio MCP Server（4 常驻只读工具），10 题子集 | 工具调用成功率 **48/48**、参数幻觉 **0/48**、应拒 **2/2**，端到端通过 7/10 | [10 题对比](docs/tool_calling_smoke.md) |
 | **4. 本地混合 RAG 归因** | 57 条指标知识库（BM25 + 字符二元组余弦），20 题子集 | 首次 **Recall@5 = 93.75%**，端到端 14/20；将失败明确拆分为检索缺口（2）与召回齐全后生成失败（4） | [RAG 评测](docs/metric_rag_evaluation.md) |
 | **5. 二期以评促训（A100）** | `Qwen3-8B` LoRA SFT + DPO，420 道独立去污染题蒸馏，冻结 88 题同轮配对 | v1：Base 28 → SFT 36 → DPO 40；v2 定稿 `SFT-v2`：**28/88（31.8%）→ 44/88（50.0%）**，SQL 报错率 27.1% → **5.7%**（Holm `p=0.0046`）；DPO-v2 41/88（−3，`p=0.607`） | [v2 榜单](reports/post_training_v2_leaderboard.md) · [完整复盘](docs/post_training_report.md) |
-| **6. Harness v3 可验证交付** | `sqlglot` AST + DuckDB 探针回执，SFT-v2 88 题离线回执与 `n=1` 路由回放 | 离线回执 AST 覆盖 **72/73** 有 SQL 题（98.63%）；历史 `1/1` 分流绿/黄/红 54/25/9，仅将 **25 道黄灯**（28.41%）离线升级 DeepSeek-v2 即达 **59/88（67.05%）**（+15/−0，`p=6.10e-5`） | [回执样例](reports/harness_v3_offline_receipt_preview.md) · [历史回放](reports/harness_v3_historical_n1_evaluation.md) |
+| **6. Harness v3 → v4 可验证交付** | `sqlglot` AST + L1–L4 `VerificationPipeline` + L2/L3 自修复 + 独立红灯 + 异构 8B 集成（双卡 A100 880 路） | v4 纯工程升级将同权重 `SFT-v2` `Pass@5` 推高 **`59.1% → 69.3%`**（`RED 6→11`），**仅用 51.1% 专家追平 DeepSeek-v2（89.8%, `p=4.66e-10`）**；补齐 `DATE_TRUNC` L3 守卫后 `SFT-v2`/`RPO-v4` `5/5` **双双 0.00% 静默错**；异构 `5×SFT+5×RPO (6/10)` 以 **55.7% 专家、0.00% 静默错达 `80/88 (90.91%)` 反超全量 DeepSeek-v2** | [v3 实卡](reports/harness_v3_a100_n5_empirical_report.md) · [v4 双卡实证](reports/harness_v4_verifier_loop_empirical_report.md) |
 | **7. v1 vs v2 双口径对账** | 修正 11 道 `TW*` 题日末零点截断（`<=` → `< next_day`），0 次新模型调用重评 5 组历史 Trace | DeepSeek-v2 `85.2% → 89.8%`（+4）；Qwen3 Base `31.8% → 29.5%` → SFT-v2 `50.0% → 53.4%`（净升 **+23.9pp**）；DPO-v2 `46.6% → 50.0%`（仍落后 SFT-v2 3 题），排序结论 100% 不变 | [双口径对账](reports/catalog_v1_vs_v2_reconciliation.md) |
+| **8. RCA AST-Diff 归因基准** | 50 题多模型真实错题人工金标（`dev=19 / test=31`，13 类细粒度子型） | 盲测基线暴露细粒度 `sub_type` 仅 `48.0%`；完成 5 项通用 AST 语义升级后 Held-out TEST 跃升至 **`93.55%`**（Macro-F1 `0.975`），`FixRouter` 达 **100%** | [RCA 基准报告](reports/rca_ast_diff_benchmark_report.md) |
+| **9. DPO-v3 → RPO-v4/v5 闭环** | A100 六代受控演进：旧池 89 对 vs RCA 定向 260 难例（548 对 100% on-policy，6/6 门禁），对比纯 DPO / RPO（`+NLL`） / RPO+多阶段回放 | `DPO-v3` 消除 `DPO-v2` 坍塌；**`RPO-v4`** 治愈似然漂移并刷新 8B 单路新高 **`v1: 52.3% / v2: 55.7%`**（干扰项 `40%→60%`）；**`RPO-v5`** 加 360 条多阶段 SFT 回放 + `lr=5e-6` 将 SQL 报错腰斩（`15.7%→7.1%`）、挽回 5 题退化并恢复多轮/SaaS `Pass@3`（`50%`），两轮均经 `ExperimentRegistry` 零退化门禁诚实裁决 | [DPO-v3](reports/dpo_v3_onpolicy_empirical_report.md) · [RPO-v4/v5 闭环](reports/rpo_v4_rca_closed_loop_report.md) |
+| **10. 第二业务数据集泛化** | 独立 B2B SaaS 库 `saas_revops_v1`（5 表 16,566 行 / 6 契约 / 24 题，纳入 7 集防污染隔离，严格 zero-shot） | 通用工程栈 0 修改即插即用（L2/L3 零误报）；`Base → SFT-v2 → RPO-v4` 零样本单路 E2E **`16.7% → 37.5% → 41.7%`**，`RPO-v4 n=1` 静默翻车压至 **`4.2%`**（L2/L3 零样本拦截 2 题），`n=3` 达 **`0.0%`** | [跨领域实证](reports/saas_revops_cross_domain_report.md) |
+| **11. 统一 Runtime 三模式** | 同一 `AgentRuntime` + `qwen3-8b-sft-v2` 在 Olist 88 题 `v2` 上横评 `fixed_stage` / `tool_loop`（真实 stdio MCP）/ `voting_harness` | `fixed_stage` 复现 **`53.4%`**（`2.8k tok`）；自主 `tool_loop` 发起 413 次 MCP 调用（`91.8%` 有效）但在 8B 上因缺阶段护栏跌至 `2.3%`（`0/18` 拒答、`6.0k tok`）；`voting_harness` 静默错降 61% | [三模式对照](reports/runtime_3modes_empirical_report.md) |
+| **12. Multi-Turn 实卡评测** | 独立 12 组对话 / 46 轮 / 30 项 DuckDB 确定性数值金标，`baseline_a` / `baseline_b` vs `ConversationEngine (proposed)` | 修复实卡 `IntentRoute` 容错后，`SFT-v2` 轮次 E2E 由 `21.7%`（无状态）/ `28.3%`（朴素拼接）跃升至 **`52.2%`**（意图 **`84.8%`**、无效 SQL 降 45.5 pp、无依据复用 **`0.0%`**） | [多轮实证](reports/multi_turn_live_empirical_report.md) |
 
 ---
 
@@ -36,7 +41,7 @@ VeriAgent 采用 **Kernel（L0 `core/`）+ 三张正交工程平面** 架构（�
 flowchart LR
     subgraph K0["Kernel (L0) · core/"]
         direction TB
-        K1["统一 ID / 7 大契约 / flock 原子存储<br/>sqlglot 只读 SQL 沙箱 · 6 集防污染卫士"]
+        K1["统一 ID / 7 大契约 / flock 原子存储<br/>sqlglot 只读 SQL 沙箱 · 7 集防污染卫士"]
     end
 
     subgraph P1["Plane 1 · 在线执行与独立校验"]
@@ -86,8 +91,18 @@ SFT-v2 达到 50.0% 后，剩余错题高度集中于 33 道“可执行但口�
 
 ![Harness v3 Pareto](assets/harness_v3_pareto.png)
 
-- **已验证（本地离线回放）**：SFT-v2 全量 88 份结构化回执 `sqlglot` 解析成功率 **72/73（98.63%）**；历史 `n=1` 分流下，将 25 道黄灯（28.41%）离线升级给同题历史 DeepSeek-v2 后全集 E2E 跃升至 **59/88（67.05%）**（修复 15 / 退化 0，McNemar `p=6.10e-5`），与 SFT-v2、DeepSeek-v2 共同构成帕累托前沿。
-- **诚实边界（待实卡验证）**：单路 `n=1` 绿灯静默翻车率仍高达 29.55%（26/88）。单卡 A100 的 `n=5, T=0.6` 多路执行投票、5/5·4/5·3/5 阈值扫描及在线升级脚本（[`scripts/data_agent/run_harness_v3_a100.sh`](scripts/data_agent/run_harness_v3_a100.sh)）已完备并通过单测，待上卡跑完后补充多路投票对静默翻车率的实际压降数据。
+- **已验证（离线回放 + A100 实卡 `n=5` + L1–L3 v2 混口径与越界守卫）**：
+  - 离线回放（`n=1`）：SFT-v2 全量 88 份结构化回执 `sqlglot` 解析成功率 **72/73（98.63%）**，但单路绿灯静默翻车率高达 **29.55%（26/88）**（`v2` 口径 `26.14%`, 23/88）。
+  - **A100-40GB 实卡多路径投票（`n=5, T=0.6`，440 路采样）+ L2/L3 v1 门禁**：将绿灯静默翻车率压降至 **10.23% (`v1`) / 7.95% (`v2`, 7/88)**，黄灯 Top-2 命中率提升 9.3 倍（`4.00% → 37.25%`）。
+  - **叠加 L3 确定性混口径与时间越界守卫（v3 回放，Olist 70 金标 + SaaS 18 金标 0 误报）**：440 路回放将 `v2` `5/5 + VP` 静默翻车率压降至 **`0.00% (0/88)`**、绿灯准确率达 **`100.00% (23/23)`**、`+ DeepSeek-v2` 路由 E2E 达 **`89.77% (79/88)`**（以 67.0% 专家调用成本追平全量 DeepSeek-v2，精确 McNemar `p=4.07e-9`）。详见 [v3 A100 实卡报告](reports/harness_v3_a100_n5_empirical_report.md)。
+  - **Harness v4 推理闭环与异构 8B 集成（L2/L3 自修复 + 独立红灯 `R3` + `DATE_TRUNC` L3 守卫，双卡 A100 880 路实测）**：同权重 `SFT-v2` `Pass@5` 从 `59.1%` 跃升至 **`69.3%`（+10.2 pp）**，L2/L3 自修复直接将 11 道难错题修出精确金标，安全拒答由 `6 → 11` 题；`4/5 R3 + VP` 仅以 **`51.1% (45/88)` 专家调用率**即在 `v1`/`v2` 双口径追平全量 DeepSeek-v2（`85.2%` / `89.8%`，`p=4.66e-10`）；补齐 `DATE_TRUNC`/`EXTRACT` L3 越界守卫（Olist 0/70、SaaS 0/18 误报）后，`SFT-v2` 与 `RPO-v4` 在 `5/5 R3 + VP` 下**双双达成 `0.00% (0/88)` 静默错与 `100.0%` 绿灯准确率**；进一步将双模型异构混合（`3×SFT + 2×RPO` `3/5` 静默降 65.5%，`5×SFT + 5×RPO` `6/10 R6 + VP` `Pass@10 = 83.0%`），以 **`55.7%` 专家调用与 `0.00%` 静默错误达到 `80/88 (90.91%, p=2.33e-10)` 首次反超全量 DeepSeek-v2**。详见 [v4 双卡实证报告](reports/harness_v4_verifier_loop_empirical_report.md)。
+
+### 3. 跨领域零样本泛化（B2B SaaS）与多轮对话实卡验证
+
+![Cross-Domain and Multi-Turn](assets/cross_domain_and_multiturn.png)
+
+- **第二独立业务数据集（`saas_revops_v1`，5 表 / 6 契约 / 24 题，严格 zero-shot）**：通用执行与校验栈 0 代码改造接入；`Base → SFT-v2 → RPO-v4` 单路自动通过率 **`16.7% → 37.5% → 41.7%`**，`RPO-v4 (n=1)` 静默翻车压至 `4.2%`（L2/L3 零样本拦截 `SR_GT01`/`SR_GT02`），`n=3` 达 **`0.0%`** 严格静默错误。详见 [跨领域实证](reports/saas_revops_cross_domain_report.md)。
+- **多轮 12 组对话（46 轮 / 30 项 DuckDB 数值金标）**：`ConversationEngine (proposed)` 在 `qwen3-8b-sft-v2` 上将含数值真值断言的轮次端到端通过率从 `baseline_a (21.7%)` / `baseline_b (28.3%)` 提升至 **`52.2%`**，意图准确率 **`84.8%`**，无效重复查库降 45.5 pp，无依据复用 `0.0%`。详见 [多轮实证](reports/multi_turn_live_empirical_report.md)。
 
 ---
 
@@ -150,7 +165,7 @@ cd veriagent
 python3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev,studio]"
 
-# 1. 运行全部离线单元测试（358 项，覆盖 Kernel 沙箱/契约、Runtime 状态机、L1–L4 校验、评测/Holm-Bonferroni、Judge ECE 校准、AST-Diff 治理、6 门禁入池与 Studio）
+# 1. 运行全部离线单元测试（369 项，覆盖 Kernel 沙箱/契约、Runtime 状态机、L1–L4 校验与 Verifier-in-the-Loop 自修复、独立红灯门限、评测/Holm-Bonferroni、Judge ECE 校准、AST-Diff 50 题归因门禁、6 门禁入池、多轮对话与跨领域 SaaS 基准）
 .venv/bin/python -B -m pytest -c pytest.ini -q -p no:cacheprovider tests
 
 # 2. 运行自带小型 DuckDB 夹具的离线确定性恢复演示
@@ -183,7 +198,7 @@ asyncio.run(main())
 
 ```text
 veriagent/
-├── core/                  # Kernel L0：ID/哈希/版本、7 大契约、AST SQL 沙箱、flock 存储、Trace、6 集防污染
+├── core/                  # Kernel L0：ID/哈希/版本、7 大契约、AST SQL 沙箱、flock 存储、Trace、7 集防污染
 ├── data_agent/            # Plane 1：在线执行与独立可验证交付
 │   ├── runtime/           # AgentRuntime 状态机、RecoveryManager、ContextAssembler
 │   ├── verification/      # VerificationPipeline (L1–L4)、L2/L3 校验器、ConsensusRouter
@@ -205,7 +220,7 @@ veriagent/
 ├── reports/               # 精选公开实验报告与 v1/v2 双口径对账报告
 ├── assets/                # 论文级实验可视化图表
 ├── docs/                  # Kernel+3-Plane 架构说明、冻结模块清单、Post-training 复盘与 Harness v3 手册
-└── tests/                 # 358 项离线单元测试与架构边界静态校验（GitHub Actions 持续验证）
+└── tests/                 # 364 项离线单元测试与架构边界静态校验（GitHub Actions 持续验证）
 ```
 
 ### 延伸阅读

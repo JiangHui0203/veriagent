@@ -9,6 +9,8 @@ from typing import Any
 
 import duckdb
 
+from ...core.sql_sandbox import sandbox_connection
+
 
 NUMERIC_PREFIXES = ("TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT", "UTINYINT", "USMALLINT",
                     "UINTEGER", "UBIGINT", "FLOAT", "DOUBLE", "DECIMAL", "NUMERIC", "INT")
@@ -72,11 +74,7 @@ def profile_database(
     if not path.is_file():
         raise FileNotFoundError(f"DuckDB database not found: {path}")
 
-    con = duckdb.connect(
-        str(path),
-        read_only=True,
-        config={"enable_external_access": False},
-    )
+    con = sandbox_connection(path)
     try:
         raw_tables = [
             row[0]
