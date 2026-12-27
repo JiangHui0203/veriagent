@@ -1,5 +1,12 @@
 """Multi-turn verifiable conversation layer for VeriAgent."""
 
+from .ambiguity import (
+    AmbiguityFinding,
+    AmbiguityReport,
+    ClarificationOption,
+    apply_clarification_option,
+    detect_ambiguities,
+)
 from .engine import ConversationEngine
 from .models import (
     AnalysisContext,

@@ -15,6 +15,7 @@ from ...core.versioning import VersionStamp, current_git_sha
 from ..harness.routing import GREEN, RED, YELLOW
 from ..runtime.engine import AgentRuntime
 from ..workspace import Workspace, WorkspaceManager
+from .ambiguity import apply_clarification_option, detect_ambiguities
 from .models import AnalysisContext, ConversationState, TurnRecord, TurnTrace
 from .resolver import resolve_context, select_base_context, update_conversation_summary
 from .router import enforce_execution_policy, route_followup
@@ -254,10 +255,14 @@ class ConversationEngine:
         *,
         n_samples: int = 3,
         threshold: int | None = None,
+        refusal_threshold: int | None = None,
         temperature: float = 0.3,
         referenced_turn_id: str | None = None,
         client_turn_id: str | None = None,
         timeout: float = 5.0,
+        enable_verifier_repair: bool = True,
+        enable_ambiguity_check: bool = False,
+        selected_option_id: str | None = None,
         on_event: Callable[[dict[str, Any]], None] | None = None,
     ) -> TurnRecord:
         if not question or not question.strip():
@@ -301,6 +306,26 @@ class ConversationEngine:
             is_stale = bool(stale_reasons)
             stale_warning = ("检测到" + "、".join(stale_reasons) + "，历史结果可能已失效。") if is_stale else None
 
+            # Check if the user clicked a structured ClarificationOption from a prior NEEDS_CLARIFICATION turn.
+            resolved_from_option = False
+            effective_question = question.strip()
+            option_metric_ids: list[str] = []
+            option_constraint = ""
+            if selected_option_id and state.turns:
+                for prev in reversed(state.turns):
+                    if prev.decision != "NEEDS_CLARIFICATION" or not prev.clarification_options:
+                        continue
+                    matched_opt = next(
+                        (opt for opt in prev.clarification_options if opt.get("option_id") == selected_option_id),
+                        None,
+                    )
+                    if matched_opt is not None:
+                        effective_question, option_metric_ids, option_constraint = apply_clarification_option(
+                            prev.raw_question, matched_opt
+                        )
+                        resolved_from_option = True
+                        break
+
             # Stage 1: Follow-up Intent Routing (persist a failed TurnRecord on router error).
             router_client = client_factory(0.0)
             router_model = str(getattr(router_client, "model", "unknown"))
@@ -320,17 +345,37 @@ class ConversationEngine:
                 step=0,
                 status="info",
                 summary=f"Loaded conversation context ({len(state.turns)} prior turns).",
-                data={"turn_count": len(state.turns), "data_fp": data_fp, "metric_fp": metric_fp, "is_stale": is_stale},
+                data={
+                    "turn_count": len(state.turns),
+                    "data_fp": data_fp,
+                    "metric_fp": metric_fp,
+                    "is_stale": is_stale,
+                    "selected_option_id": selected_option_id,
+                },
             )
             try:
-                route, router_usage = route_followup(
-                    question.strip(),
-                    state,
-                    workspace,
-                    router_client,
-                    referenced_turn_id=referenced_turn_id,
-                    max_context_tokens=self.max_context_tokens,
-                )
+                if resolved_from_option:
+                    from .models import IntentRoute
+
+                    route = IntentRoute(
+                        intent="NEW_TASK" if state.active_context.is_empty() else "REFINE",
+                        referenced_turn_ids=[referenced_turn_id] if referenced_turn_id else [],
+                        standalone_question=effective_question,
+                        added_constraints=[option_constraint] if option_constraint else [],
+                        metric_ids=option_metric_ids or None,
+                        requires_execution=True,
+                        topic=effective_question[:60],
+                    )
+                    router_usage = {"llm_calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
+                else:
+                    route, router_usage = route_followup(
+                        effective_question,
+                        state,
+                        workspace,
+                        router_client,
+                        referenced_turn_id=referenced_turn_id,
+                        max_context_tokens=self.max_context_tokens,
+                    )
             except Exception as router_exc:
                 elapsed_ms = round((time.monotonic() - started) * 1000, 1)
                 err_text = str(router_exc)
@@ -426,12 +471,37 @@ class ConversationEngine:
                     stale_warning = stale_warning or "所引用历史轮次对应的数据或指标口径已更新，已重新执行验证。"
 
             enforced_route, execution_path = enforce_execution_policy(
-                question.strip(),
+                effective_question,
                 route,
                 base_ctx,
                 ref_turn,
                 is_stale=is_stale,
             )
+            clarification_options: list[dict[str, Any]] = []
+            if (
+                enable_ambiguity_check
+                and not resolved_from_option
+                and execution_path in {"recompute", "explain_verified"}
+            ):
+                amb_report = detect_ambiguities(
+                    enforced_route.standalone_question or effective_question,
+                    workspace,
+                    active_context=base_ctx,
+                )
+                if amb_report.is_ambiguous:
+                    from .models import IntentRoute
+
+                    execution_path = "clarify"
+                    clarification_options = [opt.to_dict() for opt in amb_report.options]
+                    enforced_route = IntentRoute(
+                        **{
+                            **enforced_route.to_dict(),
+                            "intent": "CLARIFY",
+                            "requires_execution": False,
+                            "ambiguities": [f.summary for f in amb_report.findings],
+                            "clarification_question": amb_report.clarification_question,
+                        }
+                    )
             route_payload = {
                 "intent": enforced_route.intent,
                 "requires_execution": enforced_route.requires_execution,
@@ -489,13 +559,24 @@ class ConversationEngine:
             if execution_path == "clarify":
                 decision = "NEEDS_CLARIFICATION"
                 clarification_question = enforced_route.clarification_question
-                emit("clarification_requested", {"question": clarification_question, "ambiguities": ambiguities})
+                emit(
+                    "clarification_requested",
+                    {
+                        "question": clarification_question,
+                        "ambiguities": ambiguities,
+                        "options": clarification_options,
+                    },
+                )
                 trace_writer.emit(
                     event_type="clarification_requested",
                     step=3,
                     status="info",
                     summary="Requested user clarification.",
-                    data={"question": clarification_question, "ambiguities": ambiguities},
+                    data={
+                        "question": clarification_question,
+                        "ambiguities": ambiguities,
+                        "options": clarification_options,
+                    },
                 )
 
             elif execution_path == "evidence_reuse" and ref_turn is not None:
@@ -565,12 +646,18 @@ class ConversationEngine:
                     turn_id=turn_id,
                     versions=version_stamp,
                 )
+                effective_refusal_threshold = (
+                    refusal_threshold
+                    if refusal_threshold is not None
+                    else (n_samples // 2 + 1 if n_samples >= 3 else None)
+                )
                 runtime_outcome = runtime.execute(
                     contract,
                     analysis_client,
                     workspace=workspace,
                     timeout=timeout,
-                    enable_l2_repair=True,
+                    enable_verifier_repair=enable_verifier_repair,
+                    refusal_threshold=effective_refusal_threshold,
                     on_event=on_event,
                     run_id=run_id,
                     trace_id=trace_id,
@@ -728,6 +815,7 @@ class ConversationEngine:
                 receipt=receipt,
                 receipt_markdown=receipt_markdown,
                 clarification_question=clarification_question,
+                clarification_options=clarification_options,
                 ambiguities=ambiguities,
                 stale_warning=stale_warning,
                 trace=trace.to_dict(),

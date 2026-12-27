@@ -95,6 +95,9 @@ class AgentRuntime:
         escalate_client: Any = None,
         timeout: float = 5.0,
         enable_l2_repair: bool = True,
+        enable_l3_repair: bool = True,
+        enable_verifier_repair: Optional[bool] = None,
+        refusal_threshold: Optional[int] = None,
         on_event: Optional[Callable[[dict[str, Any]], None]] = None,
         run_id: Optional[str] = None,
         trace_id: Optional[str] = None,
@@ -109,12 +112,15 @@ class AgentRuntime:
         if contract.execution_mode == "voting_harness":
             from ..harness.generic_runtime import analyze_question
 
+            eff_l2 = enable_l2_repair if enable_verifier_repair is None else bool(enable_verifier_repair)
+            eff_l3 = enable_l3_repair if enable_verifier_repair is None else bool(enable_verifier_repair)
             out = analyze_question(
                 ws,
                 client,
                 contract.question,
                 n_samples=contract.n_samples,
                 threshold=contract.vote_threshold,
+                refusal_threshold=refusal_threshold,
                 escalate_client=escalate_client,
                 timeout=timeout,
                 on_event=on_event,
@@ -125,7 +131,8 @@ class AgentRuntime:
                 conversation_id=contract.conversation_id,
                 turn_id=contract.turn_id,
                 versions=contract.versions.to_dict(),
-                enable_l2_repair=enable_l2_repair,
+                enable_l2_repair=eff_l2,
+                enable_l3_repair=eff_l3,
             )
             decision = out["delivery"]["decision"]
             final_state = (

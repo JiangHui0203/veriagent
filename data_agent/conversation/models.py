@@ -319,6 +319,7 @@ class TurnRecord:
     receipt: dict[str, Any] | None
     receipt_markdown: str = ""
     clarification_question: str | None = None
+    clarification_options: list[dict[str, Any]] = field(default_factory=list)
     ambiguities: list[str] = field(default_factory=list)
     stale_warning: str | None = None
     trace: dict[str, Any] = field(default_factory=dict)

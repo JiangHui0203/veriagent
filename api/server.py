@@ -25,12 +25,18 @@ from ..core.contracts import TaskContract
 from ..core.ids import new_task_id
 from ..core.sql_sandbox import execute_readonly_query
 from ..core.storage import atomic_write_json, file_lock
-from ..data_agent.conversation import ConversationEngine, ConversationStore
+from ..data_agent.conversation import ConversationEngine, ConversationStore, detect_ambiguities
 from ..data_agent.db import ALLOWED_TABLES, PROJECT_DIR, validate_table_name
 from ..data_agent.llm.client import LLMClient, LLMConfig
 from ..data_agent.runtime.engine import AgentRuntime
 from ..data_agent.trace.events import json_safe
-from ..data_agent.workspace import SUPPORTED_EXTENSIONS, Workspace, WorkspaceManager, sanitize_identifier
+from ..data_agent.workspace import (
+    SUPPORTED_EXTENSIONS,
+    Workspace,
+    WorkspaceManager,
+    draft_metric_contracts,
+    sanitize_identifier,
+)
 
 
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB per file for local research workbench
@@ -61,12 +67,23 @@ class MetricUpsertRequest(BaseModel):
     is_count: bool = False
 
 
+class MetricDraftRequest(BaseModel):
+    max_metrics: int = Field(default=8, ge=1, le=20)
+    auto_save: bool = False
+
+
+class ClarifyRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+
+
 class AnalyzeRequest(BaseModel):
     question: str = Field(..., min_length=1)
     n_samples: int = Field(default=3, ge=1, le=7)
     threshold: int | None = Field(default=None, ge=1, le=7)
+    refusal_threshold: int | None = Field(default=None, ge=1, le=7)
     temperature: float = Field(default=0.3, ge=0.0, le=1.5)
     compare_baseline: bool = False
+    enable_verifier_repair: bool = True
 
 
 class ConversationCreateRequest(BaseModel):
@@ -77,9 +94,13 @@ class ConversationTurnRequest(BaseModel):
     question: str = Field(..., min_length=1)
     n_samples: int = Field(default=3, ge=1, le=7)
     threshold: int | None = Field(default=None, ge=1, le=7)
+    refusal_threshold: int | None = Field(default=None, ge=1, le=7)
     temperature: float = Field(default=0.3, ge=0.0, le=1.5)
     referenced_turn_id: str | None = None
     client_turn_id: str | None = None
+    enable_verifier_repair: bool = True
+    check_ambiguity: bool = True
+    selected_option_id: str | None = None
 
 
 def _default_client_factory(temperature: float) -> LLMClient:
@@ -387,6 +408,49 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"metric": entry}
 
+    @app.post("/api/workspaces/{workspace_id}/metrics/draft")
+    def draft_metrics(workspace_id: str, req: MetricDraftRequest | None = None) -> dict[str, Any]:
+        ws = _get_workspace(workspace_id)
+        opts = req or MetricDraftRequest()
+        report = draft_metric_contracts(ws, max_metrics=opts.max_metrics)
+        saved_ids: list[str] = []
+        if opts.auto_save:
+            if ws.is_olist():
+                raise HTTPException(status_code=400, detail="Cannot auto_save drafted metrics into read-only Olist workspace")
+            store = ws.metric_store()
+            for item in report["drafts"]:
+                if item.get("verified"):
+                    mid = item["metric_id"]
+                    store.upsert_metric(
+                        mid,
+                        {
+                            k: item[k]
+                            for k in (
+                                "metric_id",
+                                "display_name",
+                                "definition",
+                                "grain",
+                                "time_field",
+                                "default_scope",
+                                "required_tables",
+                                "critical_rules",
+                                "aliases",
+                                "formula_hint",
+                                "is_count",
+                            )
+                            if k in item
+                        },
+                    )
+                    saved_ids.append(mid)
+        report["saved_metric_ids"] = saved_ids
+        return json_safe(report)
+
+    @app.post("/api/workspaces/{workspace_id}/clarify")
+    def clarify_question(workspace_id: str, req: ClarifyRequest) -> dict[str, Any]:
+        ws = _get_workspace(workspace_id)
+        report = detect_ambiguities(req.question, ws)
+        return json_safe({"workspace_id": ws.workspace_id, **report.to_dict()})
+
     @app.delete("/api/workspaces/{workspace_id}/metrics/{metric_id}")
     def delete_metric(workspace_id: str, metric_id: str) -> dict[str, Any]:
         ws = _get_workspace(workspace_id)
@@ -420,12 +484,18 @@ def create_app(
             n_samples=req.n_samples,
             vote_threshold=req.threshold,
         )
+        effective_refusal_threshold = (
+            req.refusal_threshold
+            if req.refusal_threshold is not None
+            else (req.n_samples // 2 + 1 if req.n_samples >= 3 else None)
+        )
         outcome = runtime.execute(
             contract,
             client,
             workspace=ws,
             on_event=on_event,
-            enable_l2_repair=True,
+            enable_verifier_repair=req.enable_verifier_repair,
+            refusal_threshold=effective_refusal_threshold,
             write_trace=True,
         )
         result = outcome.raw_output
@@ -573,9 +643,13 @@ def create_app(
                     client_factory,
                     n_samples=req.n_samples,
                     threshold=req.threshold,
+                    refusal_threshold=req.refusal_threshold,
                     temperature=req.temperature,
                     referenced_turn_id=req.referenced_turn_id,
                     client_turn_id=req.client_turn_id,
+                    enable_verifier_repair=req.enable_verifier_repair,
+                    enable_ambiguity_check=req.check_ambiguity,
+                    selected_option_id=req.selected_option_id,
                     on_event=lambda ev: event_queue.put(("progress", ev)),
                 )
                 updated_state = conv_store.get(ws, conversation_id)
