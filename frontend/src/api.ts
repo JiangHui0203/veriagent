@@ -81,6 +81,212 @@ export interface ChartHint {
   metrics?: string[];
 }
 
+export interface ClarificationOption {
+  option_id: string;
+  kind: "metric_ambiguity" | "relative_time_ambiguity" | "status_scope_ambiguity";
+  label: string;
+  constraint: string;
+  metric_ids: string[];
+  resolved_question: string;
+}
+
+export interface PeriodSpec {
+  label: string;
+  start: string;
+  end: string;
+}
+
+export interface FactorContribution {
+  factor: string;
+  label: string;
+  base_value: number;
+  comp_value: number;
+  delta: number;
+  pct_change: number | null;
+  contribution_value: number;
+  contribution_share: number | null;
+}
+
+export interface FactorDecomposition {
+  method: string;
+  baseline_total: number;
+  comparison_total: number;
+  total_delta: number;
+  residual: number;
+  dominant_factor: string;
+  factors: FactorContribution[];
+}
+
+export interface DimensionSlice {
+  value: string;
+  base_value: number;
+  comp_value: number;
+  delta: number;
+  pct_change: number | null;
+  share_of_total_delta: number | null;
+  base_volume?: number | null;
+  comp_volume?: number | null;
+}
+
+export interface DimensionBreakdown {
+  dimension: string;
+  table: string;
+  column: string;
+  metric_kind: string;
+  total_base: number;
+  total_comp: number;
+  total_delta: number;
+  reconciled: boolean;
+  reconciliation_gap: number;
+  primary_driver: DimensionSlice | null;
+  top_positive_drivers: DimensionSlice[];
+  top_negative_drags: DimensionSlice[];
+  all_slices_count: number;
+  receipt_id: string | null;
+  verification_status: string;
+}
+
+export interface DiagnosticReport {
+  workspace_id: string;
+  run_id: string;
+  trace_id: string;
+  question: string;
+  decision: "AUTO_DELIVER" | "NEEDS_HUMAN_REVIEW" | "STOP_WITH_DATA_GAP";
+  metric_id: string;
+  metric_display_name: string;
+  metric_kind: string;
+  base_period: PeriodSpec | null;
+  comp_period: PeriodSpec | null;
+  baseline_value: number | null;
+  comparison_value: number | null;
+  absolute_delta: number | null;
+  pct_change: number | null;
+  direction: string;
+  factor_decomposition: FactorDecomposition | null;
+  dimension_breakdowns: DimensionBreakdown[];
+  primary_factor: string | null;
+  primary_dimension_driver: Record<string, unknown> | null;
+  summary_markdown: string;
+  narrative_source: string;
+  l4_grounding_check: {
+    level?: string;
+    check_id?: string;
+    status?: string;
+    message?: string;
+    fallback_applied?: boolean;
+    evidence?: Record<string, unknown>;
+  };
+  step_receipts: Array<AuditReceipt & { diagnostic_step?: string }>;
+  gap: Record<string, unknown> | null;
+  limitations: string[];
+  elapsed_ms: number;
+}
+
+export interface MetricDraftItem extends MetricContract {
+  verified: boolean;
+  sample_value?: number | null;
+  verification_sql?: string;
+  verification_checks?: Array<Record<string, unknown>>;
+  detected_traps?: string[];
+}
+
+export interface MetricDraftResponse {
+  workspace_id: string;
+  drafts: MetricDraftItem[];
+  detected_traps?: Array<Record<string, unknown>>;
+  verified_count: number;
+  total_drafted: number;
+  saved_metric_ids?: string[];
+}
+
+export type FeedbackIssueType =
+  | "wrong_metric_or_scope"
+  | "wrong_time_window"
+  | "wrong_sql_or_join"
+  | "missed_or_false_refusal"
+  | "ungrounded_narrative"
+  | "other";
+
+export type BadCaseResolutionStatus = "OPEN" | "TRIAGED" | "FIXED" | "VERIFIED" | "WONT_FIX";
+
+export interface FeedbackPayload {
+  verdict: "thumbs_up" | "thumbs_down";
+  question: string;
+  conversation_id?: string | null;
+  turn_id?: string | null;
+  run_id?: string | null;
+  trace_id?: string | null;
+  receipt_id?: string | null;
+  decision?: string | null;
+  sql?: string | null;
+  answer_text?: string | null;
+  issue_type?: FeedbackIssueType;
+  user_comment?: string;
+  expected_answer?: string;
+  expected_sql?: string;
+}
+
+export interface BadCaseItem {
+  bad_case_id: string;
+  task_id: string;
+  run_id: string;
+  trace_id: string;
+  eval_id: string;
+  receipt_id: string | null;
+  origin_stage: string;
+  detected_stage: string;
+  failure_category: string;
+  failure_sub_type: string;
+  direct_cause: string;
+  upstream_trigger: string | null;
+  ast_diff: Record<string, unknown> | null;
+  evidence_refs: Array<Record<string, unknown>>;
+  fix_target: string;
+  verification_plan: Record<string, unknown>;
+  resolution_status: BadCaseResolutionStatus;
+  linked_experiment_id: string | null;
+  created_at: string;
+}
+
+export interface FeedbackStats {
+  total: number;
+  thumbs_up: number;
+  thumbs_down: number;
+  satisfaction_rate: number | null;
+}
+
+export interface BadCaseSummary {
+  total_bad_cases: number;
+  by_category: Record<string, number>;
+  by_sub_type: Record<string, number>;
+  by_fix_target: Record<string, number>;
+  eval_gold_suspect_tasks: string[];
+  clusters: Array<Record<string, unknown>>;
+}
+
+export interface FeedbackResponse {
+  feedback_id: string;
+  workspace_id: string;
+  verdict: "thumbs_up" | "thumbs_down";
+  bad_case_id: string | null;
+  bad_case: BadCaseItem | null;
+  fix_plan: {
+    fix_target: string;
+    priority: string;
+    rationale: string;
+    action_items: string[];
+  } | null;
+  feedback_stats: FeedbackStats;
+  store_summary: BadCaseSummary;
+}
+
+export interface BadCasesResponse {
+  workspace_id: string;
+  feedback_stats: FeedbackStats;
+  summary: BadCaseSummary;
+  items: BadCaseItem[];
+}
+
 export interface VerifiedAnswer {
   shape: "scalar" | "table" | "series";
   answer: string;
@@ -91,6 +297,7 @@ export interface VerifiedAnswer {
   truncated: boolean;
   chart_hint: ChartHint;
   limitations: string[];
+  diagnostic_report?: DiagnosticReport;
 }
 
 export interface AuditReceipt {
@@ -243,6 +450,7 @@ export interface TurnRecord {
   receipt: AuditReceipt | null;
   receipt_markdown: string;
   clarification_question: string | null;
+  clarification_options?: ClarificationOption[];
   ambiguities: string[];
   stale_warning: string | null;
   trace: Record<string, unknown>;
@@ -332,6 +540,55 @@ export const api = {
       { method: "DELETE" }
     ),
 
+  draftMetrics: (workspaceId: string, payload: { max_metrics?: number; auto_save?: boolean } = {}) =>
+    fetchJson<MetricDraftResponse>(`/api/workspaces/${encodeURIComponent(workspaceId)}/metrics/draft`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ max_metrics: payload.max_metrics ?? 8, auto_save: payload.auto_save ?? false }),
+    }),
+
+  diagnose: (
+    workspaceId: string,
+    payload: {
+      question: string;
+      metric_id?: string | null;
+      base_start?: string | null;
+      base_end?: string | null;
+      comp_start?: string | null;
+      comp_end?: string | null;
+      dimensions?: string[] | null;
+      max_dimensions?: number;
+      polish_narrative?: boolean;
+    }
+  ) =>
+    fetchJson<DiagnosticReport>(`/api/workspaces/${encodeURIComponent(workspaceId)}/diagnose`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  submitFeedback: (workspaceId: string, payload: FeedbackPayload) =>
+    fetchJson<FeedbackResponse>(`/api/workspaces/${encodeURIComponent(workspaceId)}/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  listBadCases: (workspaceId: string, status?: string) => {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : "";
+    return fetchJson<BadCasesResponse>(`/api/workspaces/${encodeURIComponent(workspaceId)}/bad-cases${qs}`);
+  },
+
+  updateBadCaseStatus: (workspaceId: string, badCaseId: string, resolution_status: BadCaseResolutionStatus) =>
+    fetchJson<{ bad_case: BadCaseItem; summary: BadCaseSummary }>(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/bad-cases/${encodeURIComponent(badCaseId)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resolution_status }),
+      }
+    ),
+
   getHistory: (workspaceId: string) =>
     fetchJson<{ workspace_id: string; history: HistoryItem[] }>(
       `/api/workspaces/${encodeURIComponent(workspaceId)}/history`
@@ -415,6 +672,8 @@ export const api = {
       n_samples: number;
       referenced_turn_id?: string | null;
       client_turn_id?: string;
+      selected_option_id?: string | null;
+      check_ambiguity?: boolean;
     },
     onProgress: (ev: Record<string, unknown>) => void
   ): Promise<{ turn: TurnRecord; conversation: ConversationState }> {

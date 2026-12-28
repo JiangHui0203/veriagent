@@ -13,7 +13,7 @@ import tempfile
 import time
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,10 +21,10 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from ..core.contracts import TaskContract
-from ..core.ids import new_task_id
+from ..core.contracts import BadCaseRecord, TaskContract
+from ..core.ids import new_bad_case_id, new_eval_id, new_run_id, new_task_id, new_trace_id
 from ..core.sql_sandbox import execute_readonly_query
-from ..core.storage import atomic_write_json, file_lock
+from ..core.storage import atomic_write_json, atomic_write_text, file_lock
 from ..data_agent.conversation import ConversationEngine, ConversationStore, detect_ambiguities
 from ..data_agent.db import ALLOWED_TABLES, PROJECT_DIR, validate_table_name
 from ..data_agent.diagnostics import DiagnosticWorkflow, PeriodSpec
@@ -38,6 +38,10 @@ from ..data_agent.workspace import (
     draft_metric_contracts,
     sanitize_identifier,
 )
+from ..governance.ast_diff_rca import diff_sql_ast
+from ..governance.bad_case_store import BadCaseStore, ResolutionStatus
+from ..governance.fix_router import FixRouter
+from ..governance.taxonomy import lookup_taxonomy
 
 
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB per file for local research workbench
@@ -87,6 +91,35 @@ class DiagnoseRequest(BaseModel):
     dimensions: list[str] | None = None
     max_dimensions: int = Field(default=3, ge=1, le=6)
     polish_narrative: bool = False
+
+
+class FeedbackRequest(BaseModel):
+    verdict: Literal["thumbs_up", "thumbs_down"]
+    question: str = Field(..., min_length=1)
+    conversation_id: str | None = None
+    turn_id: str | None = None
+    run_id: str | None = None
+    trace_id: str | None = None
+    receipt_id: str | None = None
+    decision: str | None = None
+    sql: str | None = None
+    answer_text: str | None = None
+    issue_type: Literal[
+        "wrong_metric_or_scope",
+        "wrong_time_window",
+        "wrong_sql_or_join",
+        "missed_or_false_refusal",
+        "ungrounded_narrative",
+        "other",
+    ] = "wrong_metric_or_scope"
+    user_comment: str = ""
+    expected_answer: str = ""
+    expected_sql: str = ""
+
+
+class BadCaseStatusUpdateRequest(BaseModel):
+    resolution_status: ResolutionStatus
+    linked_experiment_id: str | None = None
 
 
 class AnalyzeRequest(BaseModel):
@@ -145,6 +178,73 @@ def _append_history(ws: Workspace, manager: WorkspaceManager, record: dict[str, 
         items.insert(0, record)
         items = items[:50]
         atomic_write_json(path, json_safe(items), indent=2)
+
+
+def _bad_cases_path(ws: Workspace, manager: WorkspaceManager) -> Path:
+    if ws.is_olist():
+        return manager.root_dir / "_olist_bad_cases.jsonl"
+    return ws.root_dir / "bad_cases.jsonl"
+
+
+def _feedback_log_path(ws: Workspace, manager: WorkspaceManager) -> Path:
+    if ws.is_olist():
+        return manager.root_dir / "_olist_feedback.jsonl"
+    return ws.root_dir / "feedback.jsonl"
+
+
+def _append_feedback_log(ws: Workspace, manager: WorkspaceManager, record: dict[str, Any]) -> None:
+    path = _feedback_log_path(ws, manager)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_suffix(path.suffix + ".lock")
+    with file_lock(lock_path):
+        existing = path.read_text(encoding="utf-8") if path.is_file() else ""
+        line = json.dumps(json_safe(record), ensure_ascii=False) + "\n"
+        atomic_write_text(path, existing + line)
+
+
+def _load_feedback_stats(ws: Workspace, manager: WorkspaceManager) -> dict[str, Any]:
+    path = _feedback_log_path(ws, manager)
+    if not path.is_file():
+        return {"total": 0, "thumbs_up": 0, "thumbs_down": 0, "satisfaction_rate": None}
+    thumbs_up = 0
+    thumbs_down = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if row.get("verdict") == "thumbs_up":
+            thumbs_up += 1
+        elif row.get("verdict") == "thumbs_down":
+            thumbs_down += 1
+    total = thumbs_up + thumbs_down
+    return {
+        "total": total,
+        "thumbs_up": thumbs_up,
+        "thumbs_down": thumbs_down,
+        "satisfaction_rate": round(thumbs_up / total, 4) if total else None,
+    }
+
+
+def _map_feedback_issue_to_subtype(req: FeedbackRequest) -> str:
+    comment_low = (req.user_comment or "").lower()
+    if req.issue_type == "wrong_time_window":
+        return "time_boundary_mismatch"
+    if req.issue_type == "wrong_sql_or_join":
+        if any(tok in comment_low for tok in ("fanout", "fan-out", "放大", "重复", "多对多", "膨胀")):
+            return "join_fanout"
+        return "grain_aggregation_error"
+    if req.issue_type == "missed_or_false_refusal":
+        return "over_refusal" if req.decision == "STOP_WITH_DATA_GAP" else "missed_refusal"
+    if req.issue_type == "ungrounded_narrative":
+        return "answer_alias_or_value_mismatch"
+    if req.issue_type == "wrong_metric_or_scope":
+        if any(tok in comment_low for tok in ("状态", "delivered", "paid", "canceled", "void", "status")):
+            return "missing_status_filter"
+        return "filter_predicate_mismatch" if req.sql else "wrong_metric_selection"
+    return "filter_predicate_mismatch"
 
 
 def _format_sse(event: str, data: dict[str, Any]) -> str:
@@ -519,6 +619,156 @@ def create_app(
     def get_history(workspace_id: str) -> dict[str, Any]:
         ws = _get_workspace(workspace_id)
         return {"workspace_id": ws.workspace_id, "history": _load_history(ws, manager)}
+
+    # ------------------------------------------------------------------
+    # Online User Feedback -> Plane 3 BadCaseStore Governance Loop
+    # ------------------------------------------------------------------
+
+    @app.post("/api/workspaces/{workspace_id}/feedback")
+    def submit_feedback(workspace_id: str, req: FeedbackRequest) -> dict[str, Any]:
+        ws = _get_workspace(workspace_id)
+        store = BadCaseStore(_bad_cases_path(ws, manager))
+        feedback_id = new_task_id("fb")
+        created_at = datetime.now(timezone.utc).isoformat()
+
+        bad_case_dict: dict[str, Any] | None = None
+        bad_case_id: str | None = None
+        fix_plan_dict: dict[str, Any] | None = None
+
+        if req.verdict == "thumbs_down":
+            ast_report = None
+            sub_type = _map_feedback_issue_to_subtype(req)
+            direct_cause = (
+                req.user_comment.strip()
+                or f"Studio user reported `{req.issue_type}` on question: {req.question[:120]}"
+            )
+            upstream_trigger: str | None = f"studio_online_feedback:{req.issue_type}"
+
+            if req.sql and req.expected_sql.strip():
+                ast_report = diff_sql_ast(req.sql, req.expected_sql.strip())
+                if ast_report.parsed_both:
+                    sub_type = ast_report.primary_sub_type
+                    direct_cause = (
+                        f"{ast_report.direct_cause} (user note: {req.user_comment.strip()})"
+                        if req.user_comment.strip()
+                        else ast_report.direct_cause
+                    )
+                    upstream_trigger = ast_report.upstream_trigger or upstream_trigger
+
+            tax = lookup_taxonomy(sub_type)
+            task_ref = req.turn_id or new_task_id("studio_fb")
+            fix_plan = FixRouter().route(
+                failure_sub_type=tax.sub_type,
+                origin_stage=tax.origin_stage,
+                task_id=task_ref,
+                category=tax.category,
+                ast_diff=ast_report,
+            )
+            fix_plan_dict = fix_plan.to_dict()
+            bad_case_id = new_bad_case_id()
+            record = BadCaseRecord(
+                bad_case_id=bad_case_id,
+                task_id=task_ref,
+                run_id=req.run_id or new_run_id("studio_fb"),
+                trace_id=req.trace_id or new_trace_id(),
+                eval_id=new_eval_id(),
+                receipt_id=req.receipt_id,
+                origin_stage=tax.origin_stage,
+                detected_stage="studio_user_feedback",
+                failure_category=tax.category,
+                failure_sub_type=tax.sub_type,
+                direct_cause=direct_cause,
+                upstream_trigger=upstream_trigger,
+                ast_diff=ast_report.to_dict() if ast_report is not None else None,
+                evidence_refs=(
+                    {
+                        "source": "studio_user_feedback",
+                        "feedback_id": feedback_id,
+                        "workspace_id": ws.workspace_id,
+                        "conversation_id": req.conversation_id,
+                        "turn_id": req.turn_id,
+                        "decision": req.decision,
+                        "question": req.question,
+                        "issue_type": req.issue_type,
+                        "user_comment": req.user_comment.strip(),
+                        "expected_answer": req.expected_answer.strip(),
+                        "expected_sql": req.expected_sql.strip(),
+                        "generated_sql": req.sql or "",
+                        "answer_text": (req.answer_text or "")[:500],
+                    },
+                ),
+                fix_target=fix_plan.fix_target,
+                verification_plan=fix_plan.verification_plan,
+                resolution_status="OPEN",
+            )
+            store.upsert(record)
+            bad_case_dict = record.to_dict()
+
+        _append_feedback_log(
+            ws,
+            manager,
+            {
+                "feedback_id": feedback_id,
+                "created_at": created_at,
+                "workspace_id": ws.workspace_id,
+                "verdict": req.verdict,
+                "conversation_id": req.conversation_id,
+                "turn_id": req.turn_id,
+                "receipt_id": req.receipt_id,
+                "issue_type": req.issue_type if req.verdict == "thumbs_down" else None,
+                "bad_case_id": bad_case_id,
+            },
+        )
+        return json_safe(
+            {
+                "feedback_id": feedback_id,
+                "workspace_id": ws.workspace_id,
+                "verdict": req.verdict,
+                "bad_case_id": bad_case_id,
+                "bad_case": bad_case_dict,
+                "fix_plan": fix_plan_dict,
+                "feedback_stats": _load_feedback_stats(ws, manager),
+                "store_summary": store.summary(),
+            }
+        )
+
+    @app.get("/api/workspaces/{workspace_id}/bad-cases")
+    def list_bad_cases(
+        workspace_id: str,
+        status: str | None = None,
+        category: str | None = None,
+        fix_target: str | None = None,
+    ) -> dict[str, Any]:
+        ws = _get_workspace(workspace_id)
+        store = BadCaseStore(_bad_cases_path(ws, manager))
+        items = store.query(status=status, category=category, fix_target=fix_target)
+        items.sort(key=lambda r: r.created_at, reverse=True)
+        return json_safe(
+            {
+                "workspace_id": ws.workspace_id,
+                "feedback_stats": _load_feedback_stats(ws, manager),
+                "summary": store.summary(),
+                "items": [r.to_dict() for r in items],
+            }
+        )
+
+    @app.patch("/api/workspaces/{workspace_id}/bad-cases/{bad_case_id}")
+    def update_bad_case_status(
+        workspace_id: str,
+        bad_case_id: str,
+        req: BadCaseStatusUpdateRequest,
+    ) -> dict[str, Any]:
+        ws = _get_workspace(workspace_id)
+        store = BadCaseStore(_bad_cases_path(ws, manager))
+        try:
+            updated = store.update_status(
+                bad_case_id,
+                req.resolution_status,
+                linked_experiment_id=req.linked_experiment_id,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return json_safe({"bad_case": updated.to_dict(), "summary": store.summary()})
 
     def _run_analysis(
         ws: Workspace,

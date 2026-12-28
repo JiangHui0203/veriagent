@@ -3,8 +3,15 @@ import { computed, onMounted, ref, watch } from "vue";
 import {
   api,
   type AnalysisResponse,
+  type AuditReceipt,
+  type BadCaseItem,
+  type BadCaseResolutionStatus,
+  type BadCasesResponse,
+  type ClarificationOption,
   type ConversationState,
   type ConversationSummary,
+  type DiagnosticReport,
+  type FeedbackResponse,
   type HistoryItem,
   type MetricContract,
   type TablePreview,
@@ -15,6 +22,9 @@ import {
 } from "./api";
 import AuditReceiptPanel from "./components/AuditReceiptPanel.vue";
 import DataTable from "./components/DataTable.vue";
+import DiagnosticCard from "./components/DiagnosticCard.vue";
+import FeedbackDialog, { type FeedbackContext } from "./components/FeedbackDialog.vue";
+import MetricDraftDialog from "./components/MetricDraftDialog.vue";
 import ResultChart from "./components/ResultChart.vue";
 import TurnCard from "./components/TurnCard.vue";
 import UploadDialog from "./components/UploadDialog.vue";
@@ -31,16 +41,27 @@ const activeConversation = ref<ConversationState | null>(null);
 const selectedTurnId = ref<string>("");
 const referencedTurnId = ref<string | null>(null);
 
-const sidebarTab = ref<"chats" | "schema" | "metrics" | "history">("chats");
+const sidebarTab = ref<"chats" | "schema" | "metrics" | "governance" | "history">("chats");
 const uploadDialog = ref<InstanceType<typeof UploadDialog> | null>(null);
+const metricDraftDialog = ref<InstanceType<typeof MetricDraftDialog> | null>(null);
+const feedbackDialog = ref<InstanceType<typeof FeedbackDialog> | null>(null);
 
-// Unified center-pane view: Analysis | Table Inspector | Metric Detail
-const centerView = ref<"analysis" | "table" | "metric">("analysis");
+// Unified center-pane view: Analysis | Table Inspector | Metric Detail | Governance BadCase Console
+const centerView = ref<"analysis" | "table" | "metric" | "governance">("analysis");
 const selectedTableName = ref<string>("");
 const expandedTables = ref<Set<string>>(new Set());
 const tablePreview = ref<TablePreview | null>(null);
 const tablePreviewLoading = ref(false);
 const selectedMetric = ref<MetricContract | null>(null);
+
+// Stage B & C state: 4-step DiagnosticReport + BadCaseStore governance queue + live status toast
+const currentDiagnostic = ref<DiagnosticReport | null>(null);
+const diagnosing = ref(false);
+const badCasesData = ref<BadCasesResponse | null>(null);
+const selectedBadCase = ref<BadCaseItem | null>(null);
+const turnFeedbackMap = ref<Record<string, "thumbs_up" | "thumbs_down">>({});
+const statusToast = ref("");
+const pendingFeedbackTurnId = ref<string | null>(null);
 
 // Resizable & collapsible 3-pane layout state
 const showLeftPane = ref(true);
@@ -112,8 +133,8 @@ const selectedTableRelations = computed(() => {
 const starterQuestions = computed(() => {
   if (activeWorkspaceId.value === "olist") {
     return [
+      "为什么2017年Q4的支付总额相比2017年Q3大幅增长？",
       "统计 2018-01-01 到 2018-06-30 期间各月的已送达订单量与支付金额趋势",
-      "统计 2018 年 Q1 客户支付金额和平均每单支付金额",
       "统计 2022-01-01 到 2022-12-31 的订单量（测试时间越界拒答）",
     ];
   }
@@ -126,6 +147,10 @@ const starterQuestions = computed(() => {
     `统计 2010-01-01 到 2010-12-31 的数据（测试时间越界拒答）`,
   ];
 });
+
+const openBadCasesCount = computed(
+  () => (badCasesData.value?.items ?? []).filter((b) => b.resolution_status === "OPEN" || b.resolution_status === "TRIAGED").length
+);
 
 const SERIES_PALETTE = ["#2563eb", "#0f766e", "#d97706", "#7c3aed"];
 
@@ -187,20 +212,31 @@ async function loadWorkspaces(selectId?: string) {
   }
 }
 
+async function loadBadCases(id: string) {
+  if (!id) return;
+  try {
+    badCasesData.value = await api.listBadCases(id);
+  } catch {
+    badCasesData.value = null;
+  }
+}
+
 async function loadWorkspaceDetails(id: string) {
   if (!id) return;
   try {
-    const [p, m, h, c] = await Promise.all([
+    const [p, m, h, c, bc] = await Promise.all([
       api.getProfile(id),
       api.listMetrics(id),
       api.getHistory(id),
       api.listConversations(id),
+      api.listBadCases(id).catch(() => null),
     ]);
     profile.value = p.profile;
     metrics.value = m.metrics;
     metricsReadonly.value = m.readonly;
     history.value = h.history;
     conversations.value = c.conversations;
+    badCasesData.value = bc;
     if (c.conversations.length) {
       const full = await api.getConversation(id, c.conversations[0].conversation_id);
       activeConversation.value = full.conversation;
@@ -289,11 +325,14 @@ async function removeConversation(conversationId: string) {
 
 watch(activeWorkspaceId, (id) => {
   currentAnalysis.value = null;
+  currentDiagnostic.value = null;
   centerView.value = "analysis";
   selectedTableName.value = "";
   selectedMetric.value = null;
+  selectedBadCase.value = null;
   expandedTables.value = new Set();
   errorBanner.value = "";
+  statusToast.value = "";
   progressLog.value = [];
   if (id) loadWorkspaceDetails(id);
 });
@@ -364,6 +403,184 @@ async function removeMetric(metricId: string) {
   }
   const m = await api.listMetrics(activeWorkspaceId.value);
   metrics.value = m.metrics;
+}
+
+async function onDraftMetricsSaved(savedIds: string[]) {
+  if (!activeWorkspaceId.value) return;
+  const m = await api.listMetrics(activeWorkspaceId.value);
+  metrics.value = m.metrics;
+  statusToast.value = `已保存 ${savedIds.length} 项冷启动指标契约：${savedIds.join(", ")}`;
+}
+
+function inspectStepReceipt(rcp: AuditReceipt, title: string) {
+  if (!activeWorkspaceId.value) return;
+  const dec = rcp.confidence?.decision || "AUTO_DELIVER";
+  currentAnalysis.value = {
+    workspace_id: activeWorkspaceId.value,
+    question: title,
+    route: {
+      decision: dec,
+      votes: rcp.confidence?.votes ?? 1,
+      total: rcp.confidence?.total ?? 1,
+      threshold: 1,
+      winner: 1,
+      top2: [1],
+    },
+    delivery: { source: "diagnostic_workflow", decision: dec },
+    answer: null,
+    receipt: rcp,
+    receipt_markdown: "",
+    candidates: [],
+  };
+  showRightPane.value = true;
+}
+
+async function runDiagnostic() {
+  const q = question.value.trim();
+  if (!q || !activeWorkspaceId.value || diagnosing.value || running.value) return;
+  centerView.value = "analysis";
+  diagnosing.value = true;
+  errorBanner.value = "";
+  statusToast.value = "";
+  try {
+    const rep = await api.diagnose(activeWorkspaceId.value, { question: q });
+    currentDiagnostic.value = rep;
+    if (rep.step_receipts.length) {
+      inspectStepReceipt(rep.step_receipts[0], `Step 1 基线核实 · ${rep.metric_id}`);
+    }
+    statusToast.value = `四步归因完成：${rep.decision}（签发 ${rep.step_receipts.length} 份步骤回执，${(rep.elapsed_ms / 1000).toFixed(2)}s）`;
+  } catch (err) {
+    errorBanner.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    diagnosing.value = false;
+  }
+}
+
+async function selectClarificationOption(turn: TurnRecord, opt: ClarificationOption) {
+  if (!activeWorkspaceId.value || !activeConversation.value || running.value) return;
+  centerView.value = "analysis";
+  running.value = true;
+  errorBanner.value = "";
+  progressLog.value = [`已选择澄清口径：${opt.label}`];
+  try {
+    const out = await api.streamConversationTurn(
+      activeWorkspaceId.value,
+      activeConversation.value.conversation_id,
+      {
+        question: opt.resolved_question || opt.label,
+        n_samples: nSamples.value,
+        referenced_turn_id: turn.turn_id,
+        selected_option_id: opt.option_id,
+        client_turn_id: `ui_clar_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      },
+      (ev) => {
+        if (ev.type === "intent_routed") progressLog.value.push(`Intent: ${ev.intent} · Path: ${ev.execution_path}`);
+        else if (ev.type === "sample_start") progressLog.value.push(`Running sample ${ev.sample}/${ev.total}...`);
+        else if (ev.type === "sample_done") progressLog.value.push(`Sample #${ev.sample}: ${ev.status}`);
+        else if (ev.type === "turn_completed") progressLog.value.push(`Turn completed: ${ev.decision}`);
+      }
+    );
+    activeConversation.value = out.conversation;
+    bindTurnToAudit(out.turn);
+    const c = await api.listConversations(activeWorkspaceId.value);
+    conversations.value = c.conversations;
+  } catch (err) {
+    errorBanner.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    running.value = false;
+  }
+}
+
+async function handleTurnFeedback(turn: TurnRecord, verdict: "thumbs_up" | "thumbs_down") {
+  if (!activeWorkspaceId.value) return;
+  const ctx: FeedbackContext = {
+    question: turn.standalone_question || turn.raw_question,
+    conversation_id: turn.conversation_id,
+    turn_id: turn.turn_id,
+    run_id: turn.run_id,
+    trace_id: turn.trace_id ?? null,
+    receipt_id: turn.receipt_id ?? turn.receipt?.receipt_id ?? null,
+    decision: turn.decision,
+    sql: turn.receipt?.reproduce?.sql ?? null,
+    answer_text: turn.answer?.answer ?? "",
+  };
+  if (verdict === "thumbs_up") {
+    try {
+      await api.submitFeedback(activeWorkspaceId.value, { verdict: "thumbs_up", ...ctx });
+      turnFeedbackMap.value = { ...turnFeedbackMap.value, [turn.turn_id]: "thumbs_up" };
+      statusToast.value = `已记录正面反馈（轮次 ${turn.turn_id}）。`;
+      await loadBadCases(activeWorkspaceId.value);
+    } catch (err) {
+      errorBanner.value = err instanceof Error ? err.message : String(err);
+    }
+    return;
+  }
+  pendingFeedbackTurnId.value = turn.turn_id;
+  feedbackDialog.value?.open(ctx);
+}
+
+async function handleDiagnosticFeedback(verdict: "thumbs_up" | "thumbs_down") {
+  if (!activeWorkspaceId.value || !currentDiagnostic.value) return;
+  const rep = currentDiagnostic.value;
+  const ctx: FeedbackContext = {
+    question: rep.question,
+    run_id: rep.run_id,
+    trace_id: rep.trace_id,
+    receipt_id: rep.step_receipts[0]?.receipt_id ?? null,
+    decision: rep.decision,
+    sql: rep.step_receipts[0]?.reproduce?.sql ?? null,
+    answer_text: rep.summary_markdown,
+  };
+  if (verdict === "thumbs_up") {
+    try {
+      await api.submitFeedback(activeWorkspaceId.value, { verdict: "thumbs_up", ...ctx });
+      statusToast.value = "已记录归因报告正面反馈。";
+      await loadBadCases(activeWorkspaceId.value);
+    } catch (err) {
+      errorBanner.value = err instanceof Error ? err.message : String(err);
+    }
+    return;
+  }
+  pendingFeedbackTurnId.value = null;
+  feedbackDialog.value?.open(ctx);
+}
+
+async function onFeedbackSubmitted(res: FeedbackResponse) {
+  if (pendingFeedbackTurnId.value) {
+    turnFeedbackMap.value = { ...turnFeedbackMap.value, [pendingFeedbackTurnId.value]: "thumbs_down" };
+    pendingFeedbackTurnId.value = null;
+  }
+  statusToast.value = `已入库 BadCase ${res.bad_case_id} → 分流目标：${res.bad_case?.fix_target}`;
+  if (activeWorkspaceId.value) {
+    await loadBadCases(activeWorkspaceId.value);
+  }
+}
+
+async function changeBadCaseStatus(item: BadCaseItem, nextStatus: BadCaseResolutionStatus) {
+  if (!activeWorkspaceId.value) return;
+  try {
+    const res = await api.updateBadCaseStatus(activeWorkspaceId.value, item.bad_case_id, nextStatus);
+    if (selectedBadCase.value?.bad_case_id === item.bad_case_id) {
+      selectedBadCase.value = res.bad_case;
+    }
+    statusToast.value = `BadCase ${item.bad_case_id} 状态已更新为 ${nextStatus}`;
+    await loadBadCases(activeWorkspaceId.value);
+  } catch (err) {
+    errorBanner.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
+function openGovernanceConsole(item?: BadCaseItem) {
+  selectedBadCase.value = item ?? badCasesData.value?.items[0] ?? null;
+  centerView.value = "governance";
+}
+
+function onPromptKeydown(e: KeyboardEvent) {
+  if (e.isComposing) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+    e.preventDefault();
+    runAnalysis();
+  }
 }
 
 async function runAnalysis() {
@@ -491,15 +708,18 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="side-tabs side-tabs-4">
+      <div class="side-tabs">
         <button type="button" :class="{ active: sidebarTab === 'chats' }" @click="sidebarTab = 'chats'">
-          对话 ({{ conversations.length }})
+          对话
         </button>
         <button type="button" :class="{ active: sidebarTab === 'schema' }" @click="sidebarTab = 'schema'">
           Schema
         </button>
         <button type="button" :class="{ active: sidebarTab === 'metrics' }" @click="sidebarTab = 'metrics'">
           指标
+        </button>
+        <button type="button" :class="{ active: sidebarTab === 'governance' }" @click="sidebarTab = 'governance'">
+          治理<template v-if="openBadCasesCount"> ({{ openBadCasesCount }})</template>
         </button>
         <button type="button" :class="{ active: sidebarTab === 'history' }" @click="sidebarTab = 'history'">
           历史
@@ -583,8 +803,17 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- Metrics Explorer (Clickable -> Center Metric Detail) -->
+        <!-- Metrics Explorer (Clickable -> Center Metric Detail + Cold-Start Drafter) -->
         <div v-else-if="sidebarTab === 'metrics'" class="metrics-pane">
+          <button
+            v-if="activeWorkspaceId"
+            type="button"
+            class="btn btn-primary btn-xs new-conv-btn"
+            style="margin-bottom: 8px"
+            @click="metricDraftDialog?.open()"
+          >
+            ✨ 自动生成冷启动指标草案
+          </button>
           <div
             v-for="m in metrics"
             :key="m.metric_id"
@@ -610,11 +839,50 @@ onMounted(async () => {
 
           <form v-if="!metricsReadonly && activeWorkspaceId" class="metric-form" @submit.prevent="addMetric">
             <div class="section-label">新增业务指标契约</div>
-            <input v-model="newMetricId" type="text" placeholder="metric_id（如 gross_margin）" required />
-            <input v-model="newMetricName" type="text" placeholder="指标中文/显示名" />
-            <input v-model="newMetricDef" type="text" placeholder="计算口径或 SQL 规则说明" />
+            <input v-model="newMetricId" type="text" name="metric_id" placeholder="metric_id（如 gross_margin）" required />
+            <input v-model="newMetricName" type="text" name="display_name" placeholder="指标中文/显示名" />
+            <input v-model="newMetricDef" type="text" name="definition" placeholder="计算口径或 SQL 规则说明" />
             <button type="submit" class="btn btn-secondary btn-xs">保存指标</button>
           </form>
+        </div>
+
+        <!-- Governance BadCaseStore Queue -->
+        <div v-else-if="sidebarTab === 'governance'" class="gov-pane">
+          <div class="gov-mini-stats">
+            <span>👍 {{ badCasesData?.feedback_stats.thumbs_up ?? 0 }}</span>
+            <span>👎 {{ badCasesData?.feedback_stats.thumbs_down ?? 0 }}</span>
+            <span>BadCase {{ badCasesData?.items.length ?? 0 }}</span>
+          </div>
+          <button
+            type="button"
+            class="btn btn-secondary btn-xs new-conv-btn"
+            style="margin-bottom: 8px"
+            @click="openGovernanceConsole()"
+          >
+            打开完整治理面板
+          </button>
+          <p v-if="!badCasesData?.items.length" class="muted-note">
+            暂无在线报错记录。在任意分析结果点击「👎 报错入库」即可自动运行 RCA 并入库。
+          </p>
+          <button
+            v-for="bc in badCasesData?.items ?? []"
+            :key="bc.bad_case_id"
+            type="button"
+            class="history-item"
+            :class="{ selected: centerView === 'governance' && selectedBadCase?.bad_case_id === bc.bad_case_id }"
+            @click="openGovernanceConsole(bc)"
+          >
+            <div class="history-q">{{ bc.direct_cause }}</div>
+            <div class="history-meta">
+              <span class="pill">{{ bc.failure_sub_type }}</span>
+              <span
+                class="badge"
+                :class="bc.resolution_status === 'VERIFIED' || bc.resolution_status === 'FIXED' ? 'badge-green' : 'badge-yellow'"
+              >
+                {{ bc.resolution_status }}
+              </span>
+            </div>
+          </button>
         </div>
 
         <!-- History (Clickable -> Center Analysis View) -->
@@ -727,7 +995,11 @@ onMounted(async () => {
       </header>
 
       <div class="stage-content">
-        <div v-if="errorBanner" class="error-box">{{ errorBanner }}</div>
+        <div v-if="errorBanner" class="error-box" role="alert">{{ errorBanner }}</div>
+        <div v-if="statusToast" class="toast-box" role="status" aria-live="polite">
+          <span>{{ statusToast }}</span>
+          <button type="button" class="icon-btn" aria-label="关闭提示" @click="statusToast = ''">✕</button>
+        </div>
 
         <!-- VIEW 1: Table Detail & Data Preview -->
         <template v-if="centerView === 'table' && selectedTableProfile">
@@ -857,6 +1129,82 @@ onMounted(async () => {
           </section>
         </template>
 
+        <!-- VIEW 2B: Plane 3 BadCaseStore Governance Console -->
+        <template v-else-if="centerView === 'governance'">
+          <section class="detail-panel">
+            <div class="detail-head">
+              <div>
+                <div class="detail-kicker">PLANE 3 · ONLINE FEEDBACK &amp; BAD CASE GOVERNANCE</div>
+                <h2 class="detail-title">在线纠错与根因治理队列（BadCaseStore）</h2>
+                <p class="detail-sub">
+                  累计反馈 {{ badCasesData?.feedback_stats.total ?? 0 }} 次
+                  （👍 {{ badCasesData?.feedback_stats.thumbs_up ?? 0 }} · 👎 {{ badCasesData?.feedback_stats.thumbs_down ?? 0 }}）
+                  · Bad Case 总计 {{ badCasesData?.summary.total_bad_cases ?? 0 }} 条
+                </p>
+              </div>
+              <div class="detail-actions">
+                <button type="button" class="btn btn-secondary btn-xs" @click="centerView = 'analysis'">
+                  ← 返回分析
+                </button>
+              </div>
+            </div>
+
+            <div v-if="badCasesData && Object.keys(badCasesData.summary.by_fix_target || {}).length" class="detail-section">
+              <div class="section-label">FixRouter 修复目标分流统计</div>
+              <div class="chip-row">
+                <span v-for="(cnt, target) in badCasesData.summary.by_fix_target" :key="target" class="pill">
+                  {{ target }}: {{ cnt }}
+                </span>
+              </div>
+            </div>
+
+            <div v-if="!badCasesData?.items.length" class="muted-note">
+              当前工作区暂无 Bad Case 记录。在分析或归因卡片点击「👎 报错入库」即可形成完整治理闭环。
+            </div>
+
+            <div v-else class="bc-list">
+              <article
+                v-for="bc in badCasesData.items"
+                :key="bc.bad_case_id"
+                class="bc-card"
+                :class="{ active: selectedBadCase?.bad_case_id === bc.bad_case_id }"
+              >
+                <div class="bc-card-head">
+                  <div class="bc-tags">
+                    <code>{{ bc.bad_case_id }}</code>
+                    <span class="pill">{{ bc.failure_category }} / {{ bc.failure_sub_type }}</span>
+                    <span class="badge badge-neutral">→ {{ bc.fix_target }}</span>
+                    <span
+                      class="badge"
+                      :class="bc.resolution_status === 'VERIFIED' || bc.resolution_status === 'FIXED' ? 'badge-green' : 'badge-yellow'"
+                    >
+                      {{ bc.resolution_status }}
+                    </span>
+                  </div>
+                  <div class="bc-actions">
+                    <button
+                      v-for="st in (['TRIAGED', 'FIXED', 'VERIFIED', 'WONT_FIX'] as const)"
+                      :key="st"
+                      type="button"
+                      class="mini-btn"
+                      :disabled="bc.resolution_status === st"
+                      @click="changeBadCaseStatus(bc, st)"
+                    >
+                      {{ st }}
+                    </button>
+                  </div>
+                </div>
+                <p class="bc-cause">{{ bc.direct_cause }}</p>
+                <div class="bc-meta">
+                  <span v-if="bc.receipt_id">回执: <code>{{ bc.receipt_id }}</code></span>
+                  <span>Trace: <code>{{ bc.trace_id }}</code></span>
+                  <span v-if="bc.ast_diff" class="badge badge-green">含实时 SQL AST-Diff 证据</span>
+                </div>
+              </article>
+            </div>
+          </section>
+        </template>
+
         <!-- VIEW 3: Natural Language Analysis (Default) -->
         <template v-else>
           <!-- Active Conversation Bar -->
@@ -879,10 +1227,23 @@ onMounted(async () => {
               :turn="turn"
               :index="idx"
               :selected-for-audit="selectedTurnId === turn.turn_id"
+              :feedback-state="turnFeedbackMap[turn.turn_id] ?? null"
+              :running="running"
               @inspect-audit="bindTurnToAudit"
+              @inspect-step-receipt="inspectStepReceipt"
               @follow-up-from="(t) => (referencedTurnId = t.turn_id)"
+              @select-clarification="selectClarificationOption"
+              @feedback="handleTurnFeedback"
             />
           </div>
+
+          <!-- Standalone 4-Step Diagnostic Attribution Report (when invoked via 🔍 四步归因) -->
+          <DiagnosticCard
+            v-if="currentDiagnostic"
+            :report="currentDiagnostic"
+            @inspect-step-receipt="inspectStepReceipt"
+            @report-feedback="handleDiagnosticFeedback"
+          />
 
           <!-- Prompt Bar -->
           <form class="prompt-box" @submit.prevent="runAnalysis">
@@ -892,14 +1253,14 @@ onMounted(async () => {
             </div>
             <textarea
               v-model="question"
+              name="question"
               rows="2"
               :placeholder="
                 activeConversation?.turns.length
-                  ? '继续追问（如：哪个最高？/ 排除SP州重算 / 按月份拆开 / 为什么升高 / 这个数字怎么算的）...'
-                  : '用自然语言提出数据分析问题（Ctrl/Cmd + Enter 提交）...'
+                  ? '继续追问（如：哪个最高？/ 排除SP州重算 / 为什么2017年Q4比Q3高 / 这个数字怎么算的）...'
+                  : '用自然语言提出数据分析或双周期归因问题（Ctrl/Cmd + Enter 提交）...'
               "
-              @keydown.meta.enter="runAnalysis"
-              @keydown.ctrl.enter="runAnalysis"
+              @keydown="onPromptKeydown"
             />
             <div class="prompt-footer">
               <div class="starters">
@@ -913,9 +1274,20 @@ onMounted(async () => {
                   {{ s }}
                 </button>
               </div>
-              <button type="submit" class="btn btn-primary" :disabled="running || !question.trim() || !activeWorkspaceId">
-                {{ running ? "Verifying..." : activeConversation?.turns.length ? "继续追问" : "Analyze & Audit" }}
-              </button>
+              <div class="prompt-submit-group">
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  title="零 LLM 算术，直接运行 LMDI-I / Kitagawa-Mix 四步可验证归因"
+                  :disabled="diagnosing || running || !question.trim() || !activeWorkspaceId"
+                  @click="runDiagnostic"
+                >
+                  {{ diagnosing ? "归因中..." : "🔍 四步归因" }}
+                </button>
+                <button type="submit" class="btn btn-primary" :disabled="running || diagnosing || !question.trim() || !activeWorkspaceId">
+                  {{ running ? "Verifying..." : activeConversation?.turns.length ? "继续追问" : "Analyze & Audit" }}
+                </button>
+              </div>
             </div>
           </form>
 
@@ -1071,6 +1443,19 @@ onMounted(async () => {
 
     <!-- Upload Modal -->
     <UploadDialog ref="uploadDialog" @created="onWorkspaceCreated" />
+    <!-- Cold-Start MetricContract Drafter Modal -->
+    <MetricDraftDialog
+      ref="metricDraftDialog"
+      :workspace-id="activeWorkspaceId"
+      :readonly="metricsReadonly"
+      @saved="onDraftMetricsSaved"
+    />
+    <!-- Online User Feedback -> BadCaseStore Modal -->
+    <FeedbackDialog
+      ref="feedbackDialog"
+      :workspace-id="activeWorkspaceId"
+      @submitted="onFeedbackSubmitted"
+    />
   </div>
 </template>
 
@@ -1200,7 +1585,7 @@ onMounted(async () => {
 }
 .side-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   border-bottom: 1px solid var(--border);
   padding: 0 4px;
 }
@@ -1861,6 +2246,97 @@ onMounted(async () => {
   font-size: 11px;
   overflow-x: auto;
   white-space: pre-wrap;
+}
+.toast-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.prompt-submit-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.gov-mini-stats {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.bc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bc-card {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bc-card.active {
+  border-color: var(--accent);
+  background: #f8fbff;
+}
+.bc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bc-tags,
+.bc-actions,
+.bc-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bc-cause {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.bc-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.mini-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.mini-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.mini-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 @media (max-width: 1100px) {

@@ -101,7 +101,7 @@ flowchart TB
   - [registry.py](../data_agent/tools/registry.py) 与 [mcp_server/](../mcp_server/__main__.py)：工具版本与只读权限元数据、MCP `--workspace-id` 泛化接入任意异构工作区；
   - [workflow.py](../data_agent/diagnostics/workflow.py) 与 [decomposition.py](../data_agent/diagnostics/decomposition.py)：四步可验证 `What → Why` 归因引擎（LMDI-I / Kitagawa-Shapley 零残差分解 + 零扇出维度下钻加总对账 + L1–L3 逐步骤 `AuditReceipt` + Step 4 强制 L4 正文数字落地与幻觉硬回退），同步暴露 `POST /api/workspaces/{id}/diagnose` 与 `ConversationEngine` `explain_verified` 钩子；
   - [ambiguity.py](../data_agent/conversation/ambiguity.py) 与 [metric_drafter.py](../data_agent/workspace/metric_drafter.py)：前置三类确定性歧义澄清（`POST /clarify` + 一键选项回填）与雪花 Schema 感知冷启动指标契约自动草案器（`POST /metrics/draft`）；
-  - [server.py](../api/server.py)：CORS 白名单、可选 `VERIAGENT_API_TOKEN` 鉴权、流式上传限额与 XLSX ZIP-bomb 防护、有界并发线程池与 SSE 断连感知。
+  - [server.py](../api/server.py) 与 `frontend/`：CORS 白名单、可选 `VERIAGENT_API_TOKEN` 鉴权、流式上传限额与 XLSX ZIP-bomb 防护、有界并发线程池与 SSE 断连感知；Vue 3 工作台打通一键澄清选项（`TurnCard`）、冷启动指标草案审阅（`MetricDraftDialog`）、四步归因卡片（`DiagnosticCard`），以及在线纠错直通 Plane 3 `BadCaseStore` + 实时 SQL AST-Diff + `FixRouter` 的治理闭环（`POST /feedback`、`GET/PATCH /bad-cases`、`FeedbackDialog`）。
 - **1B 独立可验证交付（`data_agent/verification/`、`data_agent/harness/`、`data_agent/runner/`）**：
   - [pipeline.py](../data_agent/verification/pipeline.py)：独立于 Agent 自述的四级验证——`L1` 沙箱执行安全、`L2` AST 结构与 JOIN 扇出/子进程基数探针（[l2_structural.py](../data_agent/verification/l2_structural.py)）、`L3` 指标契约与时间边界语义（[l3_semantic.py](../data_agent/verification/l3_semantic.py)）、`L4` 多行/派生计数/正文数字落地核对（[answer_validation.py](../data_agent/runner/answer_validation.py)）；
   - [consensus_router.py](../data_agent/verification/consensus_router.py)：合并严格模式与通用模式的多路执行聚类路由，输出绿 / 黄 / 红三态与完整 [audit_receipt.py](../data_agent/harness/audit_receipt.py)。

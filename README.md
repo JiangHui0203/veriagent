@@ -32,6 +32,7 @@
 | **12. Multi-Turn 实卡评测** | 独立 12 组对话 / 46 轮 / 30 项 DuckDB 确定性数值金标，`baseline_a` / `baseline_b` vs `ConversationEngine (proposed)` | 修复实卡 `IntentRoute` 容错后，`SFT-v2` 轮次 E2E 由 `21.7%`（无状态）/ `28.3%`（朴素拼接）跃升至 **`52.2%`**（意图 **`84.8%`**、无效 SQL 降 45.5 pp、无依据复用 **`0.0%`**） | [多轮实证](reports/multi_turn_live_empirical_report.md) |
 | **13. Stage A 业务接入与冷启动** | Harness v4 全量接线 API/多轮 + 前置 `AmbiguityDetector`（14 歧义 + 124 明确题）+ 雪花 Schema 冷启动 `MetricContract` 草案器 | 歧义澄清召回 **`14/14 (100%)`**、零误打扰 **`0/124 (0.0%)`**；冷启动指标草案实跑 L1/L2 验证通过 **`8/8 (SaaS)`** 与 **`6/6 (Olist)`** | [API 与工作流测试](tests/test_stage_a_business_onboarding.py) |
 | **14. Stage B 可验证归因工作流** | `DiagnosticWorkflow`（LMDI-I / Kitagawa-Mix + 零扇出下钻 + L1–L4 核验），跨领域 15 题基准（Olist 9 + SaaS 6）+ 48 路对抗幻觉压测 | 基线匹配 **`12/12`**、零残差主因子 **`12/12`**、Top-1 主因切片 **`12/12 (100%)`**、维度对账 **`25/25`**、越界 `RED` **`3/3`**、37 份步骤回执 **0 违规**、L4 对抗拦截 **`48/48 (100%)`**（护栏后幻觉 **`0.0%`**） | [Stage B 实证](reports/stage_b_diagnostic_attribution_report.md) |
+| **15. Stage C Studio 产品闭环** | Vue 3 工作台接入一键澄清选项 / 冷启动指标草案弹窗 / 四步归因卡片 + `POST /feedback` → 实时 AST-Diff RCA → `BadCaseStore` 治理队列 | `vue-tsc` + `vite build` 0 错构建；在线报错直通 Plane 3 `BadCaseStore` + `FixRouter` 分流与 `OPEN→TRIAGED→FIXED→VERIFIED` 状态流转，工作区严格隔离 | [Stage C 闭环测试](tests/test_stage_c_feedback_governance.py) |
 
 ---
 
@@ -167,7 +168,7 @@ cd veriagent
 python3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev,studio]"
 
-# 1. 运行全部离线单元测试（381 项，覆盖 Kernel 沙箱/契约、Runtime 状态机、L1–L4 校验与 Verifier-in-the-Loop 自修复、独立红灯门限、前置歧义澄清与冷启动指标草案、What→Why 四步可验证归因、评测/Holm-Bonferroni、Judge ECE 校准、AST-Diff 50 题归因门禁、6 门禁入池、多轮对话与跨领域 SaaS 基准）
+# 1. 运行全部离线单元测试（385 项，覆盖 Kernel 沙箱/契约、Runtime 状态机、L1–L4 校验与 Verifier-in-the-Loop 自修复、独立红灯门限、前置歧义澄清与冷启动指标草案、What→Why 四步可验证归因、在线反馈直通 BadCaseStore 治理闭环、评测/Holm-Bonferroni、Judge ECE 校准、AST-Diff 50 题归因门禁、6 门禁入池、多轮对话与跨领域 SaaS 基准）
 .venv/bin/python -B -m pytest -c pytest.ini -q -p no:cacheprovider tests
 
 # 2. 运行自带小型 DuckDB 夹具的离线确定性恢复演示
@@ -212,7 +213,7 @@ veriagent/
 │   ├── tools/             # ToolRegistry (版本/权限)、指标检索、只读 SQL 与关联检查
 │   ├── llm/               # OpenAI 兼容客户端（重试/generate_text/成本估算）与结构化提示词
 │   └── memory/            # [FROZEN] 历史经验记忆消融对照模块（默认关闭）
-├── api/ & frontend/       # VeriAgent Studio：加固 FastAPI SSE 服务与 Vue 交互工作台
+├── api/ & frontend/       # VeriAgent Studio：加固 FastAPI SSE/归因/反馈治理 API 与 Vue 交互工作台（一键澄清 / 指标草案 / 四步归因 / BadCase 治理面板）
 ├── mcp_server/            # 独立只读 stdio MCP Server（支持 --enable-rag 与 --workspace-id）
 ├── evaluation/            # Plane 2：evaluation/core 统计底座、BenchmarkRegistry、v1/v2 基准、多轮 30 金标与回归 Diff
 ├── llm_judge/             # CoT-First 领域无关裁判、换序位置校准、ECE/Brier 校准与 4 态决策器
@@ -223,7 +224,7 @@ veriagent/
 ├── reports/               # 精选公开实验报告与 v1/v2 双口径对账报告
 ├── assets/                # 论文级实验可视化图表
 ├── docs/                  # Kernel+3-Plane 架构说明、冻结模块清单、Post-training 复盘与 Harness v3 手册
-└── tests/                 # 381 项离线单元测试与架构边界静态校验（GitHub Actions 持续验证）
+└── tests/                 # 385 项离线单元测试与架构边界静态校验（GitHub Actions 持续验证）
 ```
 
 ### 延伸阅读

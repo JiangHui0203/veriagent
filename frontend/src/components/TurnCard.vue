@@ -1,18 +1,24 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { TurnRecord } from "../api";
+import type { AuditReceipt, ClarificationOption, TurnRecord } from "../api";
 import DataTable from "./DataTable.vue";
+import DiagnosticCard from "./DiagnosticCard.vue";
 import ResultChart from "./ResultChart.vue";
 
 const props = defineProps<{
   turn: TurnRecord;
   index: number;
   selectedForAudit: boolean;
+  feedbackState?: "thumbs_up" | "thumbs_down" | null;
+  running?: boolean;
 }>();
 
 const emit = defineEmits<{
   inspectAudit: [turn: TurnRecord];
+  inspectStepReceipt: [receipt: AuditReceipt, title: string];
   followUpFrom: [turn: TurnRecord];
+  selectClarification: [turn: TurnRecord, option: ClarificationOption];
+  feedback: [turn: TurnRecord, verdict: "thumbs_up" | "thumbs_down"];
 }>();
 
 const showScopeDetails = ref(false);
@@ -141,9 +147,31 @@ function formatVal(val: unknown): string {
         </span>
       </div>
 
-      <p v-if="turn.clarification_question" class="clarify-box">
-        <strong>需要澄清：</strong>{{ turn.clarification_question }}
-      </p>
+      <div v-if="turn.clarification_question" class="clarify-box">
+        <p class="clarify-q"><strong>需要澄清：</strong>{{ turn.clarification_question }}</p>
+        <div v-if="turn.clarification_options?.length" class="clarify-options">
+          <button
+            v-for="opt in turn.clarification_options"
+            :key="opt.option_id"
+            type="button"
+            class="clarify-opt-btn"
+            :disabled="running"
+            @click="emit('selectClarification', turn, opt)"
+          >
+            <span class="clarify-opt-label">{{ opt.label }}</span>
+            <span class="clarify-opt-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline 4-Step DiagnosticReport when explain_verified executed DiagnosticWorkflow -->
+      <DiagnosticCard
+        v-else-if="turn.answer?.diagnostic_report"
+        :report="turn.answer.diagnostic_report"
+        compact
+        @inspect-step-receipt="(rcp, title) => emit('inspectStepReceipt', rcp, title)"
+      />
+
       <p v-else-if="turn.answer" class="answer-text">{{ turn.answer.answer }}</p>
       <p v-else-if="turn.decision === 'STOP_WITH_DATA_GAP'" class="answer-text">
         安全拒答：确定性检查发现字段缺失或时间范围越界，请点击右侧查看审核回执证据。
@@ -152,12 +180,12 @@ function formatVal(val: unknown): string {
         需要人工复核：独立采样候选结果存在分歧，请查看右侧 Audit Receipt 中的 AST 差异。
       </p>
 
-      <ul v-if="turn.answer?.limitations?.length" class="limit-list">
+      <ul v-if="turn.answer?.limitations?.length && !turn.answer?.diagnostic_report" class="limit-list">
         <li v-for="(lim, i) in turn.answer.limitations" :key="i">{{ lim }}</li>
       </ul>
 
-      <!-- KPI Cards -->
-      <div v-if="kpiCards.length" class="kpi-grid">
+      <!-- KPI Cards (skip raw diagnostic metadata KV when DiagnosticCard is rendered) -->
+      <div v-if="kpiCards.length && !turn.answer?.diagnostic_report" class="kpi-grid">
         <div
           v-for="card in kpiCards"
           :key="card.rawKey"
@@ -176,7 +204,7 @@ function formatVal(val: unknown): string {
 
       <!-- Chart -->
       <ResultChart
-        v-if="showChart && turn.answer"
+        v-if="showChart && turn.answer && !turn.answer.diagnostic_report"
         :columns="turn.answer.columns"
         :rows="turn.answer.rows"
         :chart-hint="turn.answer.chart_hint"
@@ -184,12 +212,35 @@ function formatVal(val: unknown): string {
 
       <!-- Table -->
       <DataTable
-        v-if="turn.answer?.rows?.length"
+        v-if="turn.answer?.rows?.length && !turn.answer?.diagnostic_report"
         :columns="turn.answer.columns"
         :rows="turn.answer.rows"
         :caption="`第 ${index + 1} 轮 SQL 结果`"
         max-height="260px"
       />
+
+      <!-- Online Feedback -> BadCaseStore Governance Hook -->
+      <div v-if="!turn.clarification_question" class="turn-feedback-bar">
+        <span class="fb-hint">结果是否符合预期？</span>
+        <div class="fb-btns">
+          <button
+            type="button"
+            class="mini-btn"
+            :class="{ 'fb-up-active': feedbackState === 'thumbs_up' }"
+            @click="emit('feedback', turn, 'thumbs_up')"
+          >
+            {{ feedbackState === "thumbs_up" ? "✓ 已确认准确" : "👍 准确" }}
+          </button>
+          <button
+            type="button"
+            class="mini-btn danger-btn"
+            :class="{ 'fb-down-active': feedbackState === 'thumbs_down' }"
+            @click="emit('feedback', turn, 'thumbs_down')"
+          >
+            {{ feedbackState === "thumbs_down" ? "✓ 已入库治理" : "👎 报错入库" }}
+          </button>
+        </div>
+      </div>
     </div>
   </article>
 </template>
@@ -373,6 +424,81 @@ function formatVal(val: unknown): string {
   border-radius: 8px;
   font-size: 13.5px;
   color: #92400e;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.clarify-q {
+  margin: 0;
+}
+.clarify-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.clarify-opt-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #78350f;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.clarify-opt-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.clarify-opt-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.clarify-opt-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.clarify-opt-arrow {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+.turn-feedback-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+.fb-hint {
+  font-size: 11.5px;
+  color: var(--text-subtle);
+}
+.fb-btns {
+  display: flex;
+  gap: 6px;
+}
+.danger-btn:hover {
+  border-color: #dc2626;
+  color: #b91c1c;
+}
+.fb-up-active {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+.fb-down-active {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
 }
 .limit-list {
   margin: 0;
