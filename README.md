@@ -1,166 +1,215 @@
 # VeriAgent
 
-**面向数据分析 Agent 的确定性评测、以评促训（Post-training）与可验证交付框架。**
+**让数据分析有据可依。**
+
+Verifiable Data Agent · Deterministic Evaluation · Eval-Driven Post-Training
 
 [![Offline Tests](https://github.com/JiangHui0203/veriagent/actions/workflows/tests.yml/badge.svg)](https://github.com/JiangHui0203/veriagent/actions/workflows/tests.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+[![Vue 3](https://img.shields.io/badge/Vue-3-42b883.svg)](frontend/package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-> **不想看技术黑话和指标表？** 请直接跳转 **[小姜做该项目的故事（docs/story.md）](docs/story.md)** 我来像日常聊天一样，向您介绍一下这个项目，聊一下为啥要做这个、踩了哪些坑。
+VeriAgent 是一个面向业务数据的**可验证分析 Agent 与质量工程框架**。它从自然语言问数、多轮分析和指标归因出发，在交付时提供独立校验与证据追溯，并将真实错误反馈转化为评测、工程修复与模型后训练的依据。
 
-> **核心原则**：在数据分析场景里，**SQL 执行成功 ≠ 业务答案正确**，**模型高置信度 ≠ 可验证事实**。Agent 不应只输出一个数字，而应暴露可被程序机械校验的证据、清晰的拒答边界与完整的逐题 Trace，并让同一套确定性信号反哺模型后训练与交付风控。
+> **SQL 执行成功 ≠ 业务答案正确；模型高置信度 ≠ 可验证事实。**
 
----
+[快速开始](#快速开始) · [核心能力](#核心能力) · [代表性实验](#代表性实验) · [系统架构](#系统架构) · [完整实验报告](reports/README.md)
 
-## 核心实验总览
-
-全部核心结果基于 **Olist 冻结 88 题基准**（25 时间窗口 / 25 粒度陷阱 / 20 干扰项 / 18 应拒答；题面、参考 SQL 执行金标与只读 DuckDB 均做 SHA-256 指纹校验）：
-
-| 模块 | 实验设置与对比单位 | 已验证结论 | 公开报告 |
-|---|---|---|---|
-| **1. 冻结主回归** | `deepseek-v4-flash`，88 题 × 2 套 Agent 流程（`v1` vs `v2`） | 端到端通过率 **50/88（56.8%）→ 75/88（85.2%）**，修复 25 / 退化 0（精确 McNemar `p=5.96e-8`），应拒召回 0/18 → **18/18** | [逐题 Diff 报告](reports/benchmark_v1_to_v2_regression.md) |
-| **2. LLM-as-a-Judge 校准** | CoT-First 三维单点评分 + 88 对 × 双向换序（A/B & B/A） | 单点阈值 3.5 → 4.5 时 Cohen's κ **`0.615 → 0.726`**；成对换序位置敏感率 **10.2%**（9/88），对称裁决消除顺序摆动 | [单点校准](reports/judge_pointwise_calibration.md) · [成对换序](reports/judge_pairwise_calibration.md) |
-| **3. MCP 原生工具调用** | 独立 stdio MCP Server（4 常驻只读工具），10 题子集 | 工具调用成功率 **48/48**、参数幻觉 **0/48**、应拒 **2/2**，端到端通过 7/10 | [10 题对比](docs/tool_calling_smoke.md) |
-| **4. 本地混合 RAG 归因** | 57 条指标知识库（BM25 + 字符二元组余弦），20 题子集 | 首次 **Recall@5 = 93.75%**，端到端 14/20；将失败明确拆分为检索缺口（2）与召回齐全后生成失败（4） | [RAG 评测](docs/metric_rag_evaluation.md) |
-| **5. 二期以评促训（A100）** | `Qwen3-8B` LoRA SFT + DPO，420 道独立去污染题蒸馏，冻结 88 题同轮配对 | v1：Base 28 → SFT 36 → DPO 40；v2 定稿 `SFT-v2`：**28/88（31.8%）→ 44/88（50.0%）**，SQL 报错率 27.1% → **5.7%**（Holm `p=0.0046`）；DPO-v2 41/88（−3，`p=0.607`） | [v2 榜单](reports/post_training_v2_leaderboard.md) · [完整复盘](docs/post_training_report.md) |
-| **6. Harness v3 → v4 可验证交付** | `sqlglot` AST + L1–L4 `VerificationPipeline` + L2/L3 自修复 + 独立红灯 + 异构 8B 集成（双卡 A100 880 路） | v4 纯工程升级将同权重 `SFT-v2` `Pass@5` 推高 **`59.1% → 69.3%`**（`RED 6→11`），**仅用 51.1% 专家追平 DeepSeek-v2（89.8%, `p=4.66e-10`）**；补齐 `DATE_TRUNC` L3 守卫后 `SFT-v2`/`RPO-v4` `5/5` **双双 0.00% 静默错**；异构 `5×SFT+5×RPO (6/10)` 以 **55.7% 专家、0.00% 静默错达 `80/88 (90.91%)` 反超全量 DeepSeek-v2** | [v3 实卡](reports/harness_v3_a100_n5_empirical_report.md) · [v4 双卡实证](reports/harness_v4_verifier_loop_empirical_report.md) |
-| **7. v1 vs v2 双口径对账** | 修正 11 道 `TW*` 题日末零点截断（`<=` → `< next_day`），0 次新模型调用重评 5 组历史 Trace | DeepSeek-v2 `85.2% → 89.8%`（+4）；Qwen3 Base `31.8% → 29.5%` → SFT-v2 `50.0% → 53.4%`（净升 **+23.9pp**）；DPO-v2 `46.6% → 50.0%`（仍落后 SFT-v2 3 题），排序结论 100% 不变 | [双口径对账](reports/catalog_v1_vs_v2_reconciliation.md) |
-| **8. RCA AST-Diff 归因基准** | 50 题多模型真实错题人工金标（`dev=19 / test=31`，13 类细粒度子型） | 盲测基线暴露细粒度 `sub_type` 仅 `48.0%`；完成 5 项通用 AST 语义升级后 Held-out TEST 跃升至 **`93.55%`**（Macro-F1 `0.975`），`FixRouter` 达 **100%** | [RCA 基准报告](reports/rca_ast_diff_benchmark_report.md) |
-| **9. DPO-v3 → RPO-v4/v5 闭环** | A100 六代受控演进：旧池 89 对 vs RCA 定向 260 难例（548 对 100% on-policy，6/6 门禁），对比纯 DPO / RPO（`+NLL`） / RPO+多阶段回放 | `DPO-v3` 消除 `DPO-v2` 坍塌；**`RPO-v4`** 治愈似然漂移并刷新 8B 单路新高 **`v1: 52.3% / v2: 55.7%`**（干扰项 `40%→60%`）；**`RPO-v5`** 加 360 条多阶段 SFT 回放 + `lr=5e-6` 将 SQL 报错腰斩（`15.7%→7.1%`）、挽回 5 题退化并恢复多轮/SaaS `Pass@3`（`50%`），两轮均经 `ExperimentRegistry` 零退化门禁诚实裁决 | [DPO-v3](reports/dpo_v3_onpolicy_empirical_report.md) · [RPO-v4/v5 闭环](reports/rpo_v4_rca_closed_loop_report.md) |
-| **10. 第二业务数据集泛化** | 独立 B2B SaaS 库 `saas_revops_v1`（5 表 16,566 行 / 6 契约 / 24 题，纳入 7 集防污染隔离，严格 zero-shot） | 通用工程栈 0 修改即插即用（L2/L3 零误报）；`Base → SFT-v2 → RPO-v4` 零样本单路 E2E **`16.7% → 37.5% → 41.7%`**，`RPO-v4 n=1` 静默翻车压至 **`4.2%`**（L2/L3 零样本拦截 2 题），`n=3` 达 **`0.0%`** | [跨领域实证](reports/saas_revops_cross_domain_report.md) |
-| **11. 统一 Runtime 三模式** | 同一 `AgentRuntime` + `qwen3-8b-sft-v2` 在 Olist 88 题 `v2` 上横评 `fixed_stage` / `tool_loop`（真实 stdio MCP）/ `voting_harness` | `fixed_stage` 复现 **`53.4%`**（`2.8k tok`）；自主 `tool_loop` 发起 413 次 MCP 调用（`91.8%` 有效）但在 8B 上因缺阶段护栏跌至 `2.3%`（`0/18` 拒答、`6.0k tok`）；`voting_harness` 静默错降 61% | [三模式对照](reports/runtime_3modes_empirical_report.md) |
-| **12. Multi-Turn 实卡评测** | 独立 12 组对话 / 46 轮 / 30 项 DuckDB 确定性数值金标，`baseline_a` / `baseline_b` vs `ConversationEngine (proposed)` | 修复实卡 `IntentRoute` 容错后，`SFT-v2` 轮次 E2E 由 `21.7%`（无状态）/ `28.3%`（朴素拼接）跃升至 **`52.2%`**（意图 **`84.8%`**、无效 SQL 降 45.5 pp、无依据复用 **`0.0%`**） | [多轮实证](reports/multi_turn_live_empirical_report.md) |
-| **13. Stage A 业务接入与冷启动** | Harness v4 全量接线 API/多轮 + 前置 `AmbiguityDetector`（14 歧义 + 124 明确题）+ 雪花 Schema 冷启动 `MetricContract` 草案器 | 歧义澄清召回 **`14/14 (100%)`**、零误打扰 **`0/124 (0.0%)`**；冷启动指标草案实跑 L1/L2 验证通过 **`8/8 (SaaS)`** 与 **`6/6 (Olist)`** | [API 与工作流测试](tests/test_stage_a_business_onboarding.py) |
-| **14. Stage B 可验证归因工作流** | `DiagnosticWorkflow`（LMDI-I / Kitagawa-Mix + 零扇出下钻 + L1–L4 核验），跨领域 15 题基准（Olist 9 + SaaS 6）+ 48 路对抗幻觉压测 | 基线匹配 **`12/12`**、零残差主因子 **`12/12`**、Top-1 主因切片 **`12/12 (100%)`**、维度对账 **`25/25`**、越界 `RED` **`3/3`**、37 份步骤回执 **0 违规**、L4 对抗拦截 **`48/48 (100%)`**（护栏后幻觉 **`0.0%`**） | [Stage B 实证](reports/stage_b_diagnostic_attribution_report.md) |
-| **15. Stage C Studio 产品闭环** | Vue 3 工作台接入一键澄清选项 / 冷启动指标草案弹窗 / 四步归因卡片 + `POST /feedback` → 实时 AST-Diff RCA → `BadCaseStore` 治理队列 | `vue-tsc` + `vite build` 0 错构建；在线报错直通 Plane 3 `BadCaseStore` + `FixRouter` 分流与 `OPEN→TRIAGED→FIXED→VERIFIED` 状态流转，工作区严格隔离 | [Stage C 闭环测试](tests/test_stage_c_feedback_governance.py) |
+不想先看技术名词？欢迎读一读 [小姜做该项目的故事](docs/story.md)，这是项目早期的探索记录，讲讲我为什么做这个项目，以及一开始踩了哪些坑。
 
 ---
 
-## 系统闭环架构
+## 从问数到可验证分析
 
-VeriAgent 采用 **Kernel（L0 `core/`）+ 三张正交工程平面** 架构（在线执行与独立校验 / 离线评测与校准 / 问题治理与以评促训），并通过静态 AST 单向依赖测试持续守卫架构边界（详见 [docs/architecture.md](docs/architecture.md)）：
+VeriAgent Studio 提供基于 FastAPI、Vue 3 和 DuckDB 的本地分析工作台。用户可以导入 CSV、Excel、Parquet 或 DuckDB 数据，审阅自动生成的指标契约草案，然后以自然语言进行单轮问数、多轮分析及指标归因。
+
+| 业务需求 | 系统如何处理 |
+|---|---|
+| 初次接入一份数据 | 自动画像、发现表结构与候选关系，草拟指标契约并执行校验，供用户确认 |
+| 查询某个业务指标 | 识别意图、锁定业务口径，生成并只读执行 SQL |
+| 继续追问、更改条件 | 继承确认过的业务约束，区分新增、修改、移除与历史证据复用 |
+| 分析指标为什么发生变化 | 核实基线，分解变化贡献，受控维度下钻并核对加总 |
+| 核查分析是否可靠 | 查看 SQL、结果、校验项、审核回执，以及必要的人工复核或拒答提示 |
+| 发现错误 | 提交反馈，记录 Bad Case，根据根因划分修复目标 |
+
+### 一个可复现的连续分析案例
+
+以下为仓库中小型 DuckDB 测试夹具的七轮对话节选，并非真实生产业绩。完整用例见 [多轮 E2E 测试](tests/test_multi_turn_e2e.py)。
+
+| 用户提问 | 系统行为 |
+|---|---|
+| 统计 2017 年各季度已签收订单的支付金额 | 返回 Q1=150、Q2=200、Q3=300、Q4=1,600 |
+| 哪个季度最高？ | 从已确认结果直接取最大值，无需重新查库 |
+| 排除 SP 州之后重新计算 | 保留时间及订单状态，新增地区过滤 |
+| 把第四季度按照月份拆开 | 保留上轮约束，下钻至月粒度 |
+| 为什么 12 月份的金额比较高？ | 查询订单量与单均支付金额，进行贡献分析 |
+| 你这个数字是怎么计算的？ | 展示历史 SQL、使用的数据表、筛选条件与探针回执 |
+| 现在分析 2018 年的全部订单 | 识别新任务，避免误继承上一轮过滤条件 |
+
+有关界面、交互和在线反馈的设计与实际试用改进，参见 [Studio 产品笔记](docs/studio_product_notes.md) 与 [多轮对话架构](docs/multi_turn_conversation.md)。
+
+---
+
+## 核心能力
+
+### 1. Agent 工程 · 从业务意图到数据执行
+
+- **异构数据接入与指标理解**：持久化 Workspace、自动 Schema 画像、指标契约草案、BM25 与字符二元组余弦混合检索。
+- **任务编排与工具调用**：统一 AgentRuntime 入口，支持 fixed-stage、MCP tool-loop 和 voting harness 三种模式；提供只读工具注册、异常恢复与调用预算。
+- **多轮状态管理**：结构化意图路由、上下文继承、前置歧义澄清、数据/指标指纹失效检测，避免未经验证的历史结论污染后续分析。
+
+### 2. 评测体系 · 用确定性信号衡量真实任务效果
+
+- **版本化冻结基准**：Olist 88 题覆盖时间窗口、聚合粒度、干扰项和应拒答场景；扩展独立 SaaS 业务数据集、多轮对话及归因专项。
+- **确定性与模型裁判互补**：基于 DuckDB 参考 SQL、精确数值/多行结果比对、三维 Rubric、LLM-as-a-Judge 校准与人工标注。
+- **可审计回归**：逐题 Trace、样本级 Diff、McNemar 精确检验、Holm 多重比较校正、簇 Bootstrap，并记录成本、P95 延迟和回归门禁。
+
+### 3. 可验证交付 · 让答案附带证据
+
+在线 Harness 的 VerificationPipeline 将生成结果与独立的四级校验分离：
+
+| 层级 | 校验目标 | 典型机制 |
+|---|---|---|
+| L1 | 执行安全 | AST 只读沙箱、外部访问限制、超时与内存约束 |
+| L2 | 查询结构 | JOIN 扇出、中间基数、聚合粒度、预聚合 |
+| L3 | 业务语义 | 指标契约、时间边界、混口径与数据覆盖 |
+| L4 | 结果交付 | 数值证据、末答正文核对、执行结果共识 |
+
+多路候选经过独立校验、自修复和执行聚类后进行风险分流：
+
+- 🟢 **绿灯**：符合已实现的校验与共识条件，可自动交付。
+- 🟡 **黄灯**：证据不足或结果分歧，提供候选及回执，等待复核或升级。
+- 🔴 **红灯**：满足拒答证据与门槛，明确数据缺口并安全停止。
+
+校验通过不等于已经证明所有业务语义正确，三态机制的目的在于暴露风险及证据，而不是承诺所有答案绝对正确。
+
+### 4. 质量治理与以评促训 · 错在哪里，就修哪里
+
+不是所有模型错误都需要重新训练模型。系统利用 TraceAnalyzer、SQL AST-Diff、FixRouter 与 BadCaseStore，将离线失败样本和在线用户反馈映射到具体修复目标：
+
+| 根因 | 修复目标 |
+|---|---|
+| 金标或评测口径有误 | 评测目录与参考 SQL |
+| 指标契约未召回 | 知识库、指标契约与 RAG |
+| JSON、API、执行接口异常 | 运行时工程 |
+| JOIN 扇出、拒答边界 | Prompt 与独立校验策略 |
+| 合法口径下的 SQL 推理能力不足 | 定向训练数据、SFT/DPO/RPO |
+
+对训练数据执行 Schema、污染、执行与语义、去重平衡、长度截断、偏好来源六类准入检查，签发 DatasetManifest。后训练实验通过 ExperimentRegistry 记录结果，并由配对回归门禁裁决是否晋级，而不是以训练 loss 或偏好准确率单独作为依据。
+
+---
+
+## 代表性实验
+
+### 从可执行到正确、从单轮到持续分析
+
+Olist 主基准共 88 题：25 道时间窗口、25 道粒度陷阱、20 道干扰项、18 道应拒答。历史冻结 v1 完整保留；v2 修正 11 道时间题的日末零点边界后，仅使用既有 Trace 重评。以下主基准准确率统一采用 v2 口径，其他专项实验注明各自的样本范围。
+
+| 能力 | 代表性结果 | 实验范围与证据 |
+|---|---|---|
+| 确定性评测与 Agent 优化 | **60.2% → 89.8%**（53/88 → 79/88） | DeepSeek-v4-flash 同题流程对比；[历史回归](reports/benchmark_v1_to_v2_regression.md) · [v2 对账](reports/catalog_v1_vs_v2_reconciliation.md) |
+| 模型后训练 | **29.5% → 53.4%**（26/88 → 47/88） | Qwen3-8B Base → SFT-v2；70 道可答题 SQL 报错率 27.1% → 5.7%；[实卡报告](reports/rpo_v4_rca_closed_loop_report.md) |
+| 独立校验与自修复 | **Pass@5 59.1% → 69.3%**（52/88 → 61/88） | 同一 SFT-v2 权重，Harness v3 → v4；Pass@5 为候选上限，非最终自动交付率；[双卡实证](reports/harness_v4_verifier_loop_empirical_report.md) |
+| 自动错误归因 | **48.4% → 93.5%**（15/31 → 29/31） | 50 题人工金标，19 DEV / 31 TEST；FixRouter 31/31；[RCA 留出测试](reports/rca_ast_diff_benchmark_report.md) |
+| 多轮对话 | **21.7% → 52.2%**（10/46 → 24/46） | 12 组独立对话、46 轮、30 项数值金标；无状态 → ConversationEngine；[实卡报告](reports/multi_turn_live_empirical_report.md) |
+| What → Why 归因 | **12/12 主因切片匹配；48/48 数字攻击拦截** | 15 道跨领域题（12 可答、3 越界）；4 类数字幻觉攻击；[归因专项](reports/stage_b_diagnostic_attribution_report.md) |
+
+更多实证：MCP 10 题专项中 **48/48** 工具调用成功、0 参数幻觉；57 条指标知识库在 20 题 RAG 专项上 Recall@5 达 **93.75%**；Judge 单点校准 Cohen's κ 从 **0.615 → 0.726**。分别见 [MCP](docs/tool_calling_smoke.md)、[RAG](docs/metric_rag_evaluation.md) 与 [Judge](reports/judge_pointwise_calibration.md)。
+
+<details>
+<summary><b>展开：后训练、风险分流、泛化与多轮实验图表</b></summary>
+
+![Post-training evolution](assets/post_training_evolution.png)
+![Harness v3 risk-routing trade-off](assets/harness_v3_pareto.png)
+![Cross-domain and multi-turn evaluation](assets/cross_domain_and_multiturn.png)
+
+图中历史版本与具体指标口径见对应专项报告；历史 v1 数据与修正 v2 结果分别记录。
+
+</details>
+
+完整的 15 组实验、历史版本、统计对照、阴性结果与逐题案例见 [详细实验总览](reports/experiment_overview.md) 和 [全部报告索引](reports/README.md)。
+
+---
+
+## 系统架构
+
+统一 Kernel + 三张工程平面，将在线分析、离线评测、问题治理彼此解耦，通过共享契约及 ID/Trace 建立可回溯的质量闭环。图中回流箭头表示治理与实验流程，并非代码反向依赖。
 
 ```mermaid
-flowchart LR
-    subgraph K0["Kernel (L0) · core/"]
-        direction TB
-        K1["统一 ID / 7 大契约 / flock 原子存储<br/>sqlglot 只读 SQL 沙箱 · 7 集防污染卫士"]
-    end
+flowchart TD
+    UI["VeriAgent Studio / API / MCP"] --> RT
 
-    subgraph P1["Plane 1 · 在线执行与独立校验"]
-        direction TB
-        R1["AgentRuntime 状态机 · ConversationEngine<br/>WorkspaceManager · ToolRegistry ↔ MCP"]
-        R2["VerificationPipeline (L1–L4) · ConsensusRouter<br/>AuditReceipt 绿/黄/红三态可验证交付"]
-        R1 --> R2
+    subgraph P1["Plane 1 · 在线执行与可验证交付"]
+        RT["AgentRuntime / ConversationEngine"] --> TOOLS["指标契约 / RAG / 只读 SQL"]
+        RT --> VERIFY["VerificationPipeline L1–L4"]
+        TOOLS --> VERIFY
+        VERIFY --> RECEIPT["审核回执 / 绿黄红风险分流"]
+        RT --> DIAG["DiagnosticWorkflow · What → Why"]
+        DIAG --> VERIFY
     end
 
     subgraph P2["Plane 2 · 离线评测与校准"]
-        direction TB
-        E1["BenchmarkRegistry (v1 冻结 / v2 修正 / 多轮 30 金标)<br/>benchmark_runner (--resume / 成本 / Pass@k)"]
-        E2["精确 McNemar · Holm-Bonferroni · 簇 Bootstrap<br/>领域无关 llm_judge · ECE/Brier · 4 态决策器"]
-        E1 --> E2
+        EVAL["冻结 Benchmark / 确定性评分"] --> REG["Judge / 统计检验 / 回归门禁"]
     end
 
-    subgraph P3["Plane 3 · 问题治理与以评促训"]
-        direction TB
-        G1["governance/: 两级故障分类 · SQL AST-Diff RCA<br/>FixRouter · BadCaseStore · ExperimentRegistry"]
-        G2["post_training/: 6 道硬入池门槛 (DatasetManifest)<br/>声明式 Runner · 回归门禁自动 PROMOTED / REJECTED"]
-        G1 --> G2
+    subgraph P3["Plane 3 · 治理与以评促训"]
+        RCA["Trace / BadCase / AST-Diff RCA"] --> FIX["FixRouter · 根因分流"]
+        FIX --> TRAIN["数据准入 / SFT-DPO-RPO / 实验裁决"]
     end
 
-    P1 --> K0
-    P2 --> K0
-    P3 --> K0
-    P2 -->|"失败 Trace & 指标"| P3
-    P3 -. "策略 / 契约 / 适配器回流验证" .-> P2
+    RECEIPT -->|"用户反馈"| RCA
+    REG -->|"失败样本"| RCA
+    TRAIN -.->|"回归复测"| EVAL
+    FIX -.->|"契约、策略与适配器迭代"| RT
+
+    P1 --> K
+    P2 --> K
+    P3 --> K
+    K["Kernel · 数据契约 / ID / Trace / 安全沙箱 / 原子存储 / 防污染"]
 ```
 
----
-
-## 核心实验结果与可视化
-
-### 1. 二期以评促训：Qwen3-8B 从 31.8% 到 50.0%
-
-使用独立 420 题（AST 模板去污染检出 0 命中）导出阶段级纯教师 SFT（970 条，`lr=3e-5`）与同前缀 SQL 偏好对（214 对，`lr=5e-6, β=0.1`）。SFT-v2 将 SQL 报错率从 **27.1% 压至 5.7%**，在粒度陷阱（16% → 44%）和干扰项（20% → 40%）上增幅最大，同时将拒答精确率提升至 **100%**。
-
-![Post-Training Evolution](assets/post_training_evolution.png)
-
-> **为什么定稿 SFT-v2 而非 DPO-v2？**
-> SFT-v2 在 420 道训练题上自采通过率已达 90.7%，导致最终 214 对 DPO 中 **93.5%（200 对）为更新前的 Base 负例**。第 1 轮验证偏好即判对 22/22，第 2 轮 train loss 降至 `0.000146`，chosen/rejected 对数似然同步下移，呈现明显的 off-policy 偏好过优化，冻结集反而回落 3 题（44 → 41，`p=0.607`）。完整诊断与同题对照见 [Post-Training 实验报告](docs/post_training_report.md)。
-
-### 2. Harness v3：审核回执与离线路由帕累托前沿
-
-SFT-v2 达到 50.0% 后，剩余错题高度集中于 33 道“可执行但口径错误”的 `scope_error`。Harness v3 不信任模型自述，而是通过 `sqlglot` AST 与只读 DuckDB 独立子进程探针（单查 2s、整批 4s 硬上限）生成四段式审核回执，再按执行结果簇投票分流为绿 / 黄 / 红三态。
-
-![Harness v3 Pareto](assets/harness_v3_pareto.png)
-
-- **已验证（离线回放 + A100 实卡 `n=5` + L1–L3 v2 混口径与越界守卫）**：
-  - 离线回放（`n=1`）：SFT-v2 全量 88 份结构化回执 `sqlglot` 解析成功率 **72/73（98.63%）**，但单路绿灯静默翻车率高达 **29.55%（26/88）**（`v2` 口径 `26.14%`, 23/88）。
-  - **A100-40GB 实卡多路径投票（`n=5, T=0.6`，440 路采样）+ L2/L3 v1 门禁**：将绿灯静默翻车率压降至 **10.23% (`v1`) / 7.95% (`v2`, 7/88)**，黄灯 Top-2 命中率提升 9.3 倍（`4.00% → 37.25%`）。
-  - **叠加 L3 确定性混口径与时间越界守卫（v3 回放，Olist 70 金标 + SaaS 18 金标 0 误报）**：440 路回放将 `v2` `5/5 + VP` 静默翻车率压降至 **`0.00% (0/88)`**、绿灯准确率达 **`100.00% (23/23)`**、`+ DeepSeek-v2` 路由 E2E 达 **`89.77% (79/88)`**（以 67.0% 专家调用成本追平全量 DeepSeek-v2，精确 McNemar `p=4.07e-9`）。详见 [v3 A100 实卡报告](reports/harness_v3_a100_n5_empirical_report.md)。
-  - **Harness v4 推理闭环与异构 8B 集成（L2/L3 自修复 + 独立红灯 `R3` + `DATE_TRUNC` L3 守卫，双卡 A100 880 路实测）**：同权重 `SFT-v2` `Pass@5` 从 `59.1%` 跃升至 **`69.3%`（+10.2 pp）**，L2/L3 自修复直接将 11 道难错题修出精确金标，安全拒答由 `6 → 11` 题；`4/5 R3 + VP` 仅以 **`51.1% (45/88)` 专家调用率**即在 `v1`/`v2` 双口径追平全量 DeepSeek-v2（`85.2%` / `89.8%`，`p=4.66e-10`）；补齐 `DATE_TRUNC`/`EXTRACT` L3 越界守卫（Olist 0/70、SaaS 0/18 误报）后，`SFT-v2` 与 `RPO-v4` 在 `5/5 R3 + VP` 下**双双达成 `0.00% (0/88)` 静默错与 `100.0%` 绿灯准确率**；进一步将双模型异构混合（`3×SFT + 2×RPO` `3/5` 静默降 65.5%，`5×SFT + 5×RPO` `6/10 R6 + VP` `Pass@10 = 83.0%`），以 **`55.7%` 专家调用与 `0.00%` 静默错误达到 `80/88 (90.91%, p=2.33e-10)` 首次反超全量 DeepSeek-v2**。详见 [v4 双卡实证报告](reports/harness_v4_verifier_loop_empirical_report.md)。
-
-### 3. 跨领域零样本泛化（B2B SaaS）与多轮对话实卡验证
-
-![Cross-Domain and Multi-Turn](assets/cross_domain_and_multiturn.png)
-
-- **第二独立业务数据集（`saas_revops_v1`，5 表 / 6 契约 / 24 题，严格 zero-shot）**：通用执行与校验栈 0 代码改造接入；`Base → SFT-v2 → RPO-v4` 单路自动通过率 **`16.7% → 37.5% → 41.7%`**，`RPO-v4 (n=1)` 静默翻车压至 `4.2%`（L2/L3 零样本拦截 `SR_GT01`/`SR_GT02`），`n=3` 达 **`0.0%`** 严格静默错误。详见 [跨领域实证](reports/saas_revops_cross_domain_report.md)。
-- **多轮 12 组对话（46 轮 / 30 项 DuckDB 数值金标）**：`ConversationEngine (proposed)` 在 `qwen3-8b-sft-v2` 上将含数值真值断言的轮次端到端通过率从 `baseline_a (21.7%)` / `baseline_b (28.3%)` 提升至 **`52.2%`**，意图准确率 **`84.8%`**，无效重复查库降 45.5 pp，无依据复用 `0.0%`。详见 [多轮实证](reports/multi_turn_live_empirical_report.md)。
+详细依赖关系：[系统架构](docs/architecture.md) · [工程地图](docs/veriagent-map.md) · [冻结与遗留模块](docs/legacy_modules.md)。Kernel 与在线执行模块的依赖边界通过 [静态 AST 测试](tests/test_architecture_boundaries.py) 守卫。
 
 ---
 
-## 两个直观案例：为什么需要确定性评测与审核回执
+## 三个技术案例
 
-<details>
-<summary><b>案例 1 · GT17：两条都能成功执行的 SQL，为什么结果差了 1.44？（点击展开）</b></summary>
+### 案例一：SQL 跑通了，为什么账还是错的？
 
-> **题目**：统计 2017 年使用信用卡分期 ≥ 3 期的 MG 州已签收订单的「平均每单支付金额」。
+Olist GT17 要求统计 2017 年使用信用卡分期 ≥3 期的 MG 州已签收订单的平均每单支付金额。
 
-```diff
-- AND p.payment_type = 'credit_card' AND p.payment_installments >= 3 GROUP BY o.order_id
-+ WITH qualifying_orders AS (
-+   SELECT DISTINCT order_id FROM order_payments
-+   WHERE payment_type = 'credit_card' AND payment_installments >= 3
-+ )
-+ AND o.order_id IN (SELECT order_id FROM qualifying_orders) GROUP BY p.order_id
-```
+| 做法 | 结果 |
+|---|---:|
+| 直接筛选满足分期条件的付款流水，再聚合 | 200.58（错） |
+| 先筛选满足条件的订单，再汇总这些订单的所有付款流水 | 202.02（对） |
 
-- **v1（错）**：只汇总符合分期条件的那几条支付流水，执行成功并返回 **200.58**。
-- **v2（对）**：先筛出合格订单，再汇总这些订单的全部付款流水，返回 **202.02**，与冻结金标一致。
-- **结论**：语法检查和执行状态都无法发现这类口径错误，必须依赖确定性金标对照或结构化审核证据。
+这类错误无法通过语法或 SQL 执行状态发现。指标契约、聚合粒度、资格筛选和中间基数才是验证业务口径的关键。完整 SQL 与审核回执示例见 [技术案例与实验复盘](reports/experiment_overview.md)。
 
-</details>
+### 案例二：从指标增长到可验证的贡献分解
 
-<details>
-<summary><b>案例 2 · TW06 & TW15：Harness v3 审核回执直接暴露全局 WHERE 泄漏与日末边界分歧（点击展开）</b></summary>
+在 Olist 归因专项 D01 中，支付金额从 2017 年 Q3 的 **1,913,574.53** 增至 Q4 的 **2,747,867.49**，增长 **43.60%**。
 
-节选自真实生成的 [88 题离线审核回执预览](reports/harness_v3_offline_receipt_preview.md)：
+DiagnosticWorkflow 先通过只读 DuckDB 核实变化，再利用 LMDI-I / Kitagawa 类零残差数学分解区分数量、单均值及结构变化贡献，最后对地区等维度进行受控下钻和加总对账。该题主要变化贡献来自数量因素，地区分布中 SP 州为主要贡献切片。
 
-- **`TW06`（作用域泄漏）**：题面要求「全部状态订单数 + `delivered` 订单支付金额」。回执的「口径与范围」与「防放大与中间基数」直接标出：
-  - `主查询 · 全局 WHERE`：`o.order_status = 'delivered' AND ...`（`delivered` 误入全局，把全部状态订单数 2,538 错压成 2,477）
-  - `主查询 关联 p (o.order_id = p.order_id)`：`未识别到按本次关联键预聚合的输入`、`WHERE 后中间基数 2,604`
-- **`TW15`（金标口径审查）**：题面写「2018-01-01 含 至 2018-03-31 含」。回执标出候选 SQL 上界为 `['2018-01-01', '2018-04-01')`（含 3 月 31 日全天，得 `153.48`），而冻结金标截止 `<= TIMESTAMP '2018-03-31'`（零点，得 `153.33`），直接提示人工复核评测口径卫生。
+每个步骤生成审核回执；LLM 可用于解释，不负责算术。数值润色校验触发时可回退到确定性叙事。这里刻画的是**可加总的变化贡献，不等同于因果证明**。
 
-</details>
+[查看 15 题跨领域归因评测及 48 路对抗测试](reports/stage_b_diagnostic_attribution_report.md)
 
----
+### 案例三：为什么偏好数据越多，模型反而退步？
 
-## 关键工程发现与反直觉复盘
+早期 SFT-v2 后的 214 对 DPO 样本中，93.5% 来自旧 Base 模型负例。即使验证偏好准确率达到 22/22，冻结基准仍回落三题（v2：47 → 44）。
 
-项目在迭代过程中保留了所有可证伪的阴性实验，而不是只报喜不报忧：
+后续使用 RCA 定向构建 260 道独立难题，从学生实际失败轨迹中筛选并合并产生 **548 对 100% on-policy 偏好数据**，通过六道准入门禁，再探索 NLL 锚定与多阶段 SFT 回放。RPO-v4 单路达到 49/88，但相对 SFT-v2 的净增两题不显著，且存在稳定性退化；项目没有仅凭最高准确率自动晋级模型。
 
-1. **训推输入分布对齐先于放量采样**：旧单轮导出样本中位数仅 248 tokens，缺失 Schema 与 JSON 协议；改用 `agent_stage` 逐阶段导出真实请求并用 `mask_history` 屏蔽错误上文后才启动 420 题蒸馏。
-2. **Off-policy 偏好数据会触发 DPO 过优化**：当 SFT 已覆盖 90.7% 训练题时，用 93.5% 旧 Base 负例做 DPO 虽让验证集偏好准确率拉满（22/22），实际业务通过率反而回落（44 → 41）。
-3. **推理窗口与训练截断必须解耦**：训练保持 4096 截断，但推理服务误沿用 4096 会导致多行查询回填末答报 HTTP 400；v2 核对 8192 服务窗口，v3 进一步引入本地 tokenizer 动态 `completion_budget` 预留生成预算。
-4. **严格证据门控揭示单路静默翻车**：历史 `n=1` 接入严格拒答证据与末答校验后，绿灯静默翻车率暴露为 29.55%，且 6 道未在题面锚定缺失词的历史拒答转入黄灯，促使 v3 在提示词中显式要求 `UNSUPPORTED` 原样引用题面缺失词并转向多路投票。
-5. **经对照实验主动关闭的三项组件**：
-   - [外部经验记忆](docs/archive/challenge_evaluation.md)：保留集 36 次对照 29 → 30，13 次失败全在注入前，主回归默认关闭；
-   - [Schema Recovery v0](docs/archive/schema_recovery_v0_evaluation.md)：提供真实物理表目录后 216 次运行自然触发非法表 0 次，降为可选开关；
-   - [Semantic Verifier v2](docs/archive/semantic_verifier_v2_evaluation.md)：保守规则在 384 组合中返回 312 个 `UNKNOWN`，仅作 shadow 诊断而非硬拦截。
+这也是使用以评促训闭环的原因：找到真实缺口、生产对症数据、审计训练成效，并保留不成功的实验。
+
+[六代后训练实证与负结果复盘](reports/rpo_v4_rca_closed_loop_report.md)
 
 ---
 
-## 快速开始（1 分钟离线体验，无需 API Key 与大数据集）
+## 快速开始
+
+### 离线体验（不需要 API Key 或完整业务数据集）
 
 ```bash
 git clone https://github.com/JiangHui0203/veriagent.git
@@ -168,76 +217,66 @@ cd veriagent
 python3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev,studio]"
 
-# 1. 运行全部离线单元测试（385 项，覆盖 Kernel 沙箱/契约、Runtime 状态机、L1–L4 校验与 Verifier-in-the-Loop 自修复、独立红灯门限、前置歧义澄清与冷启动指标草案、What→Why 四步可验证归因、在线反馈直通 BadCaseStore 治理闭环、评测/Holm-Bonferroni、Judge ECE 校准、AST-Diff 50 题归因门禁、6 门禁入池、多轮对话与跨领域 SaaS 基准）
-.venv/bin/python -B -m pytest -c pytest.ini -q -p no:cacheprovider tests
-
-# 2. 运行自带小型 DuckDB 夹具的离线确定性恢复演示
+# 离线确定性恢复演示：使用自带小型 DuckDB 夹具
 .venv/bin/veriagent-recovery-demo --output /tmp/veriagent-recovery-demo
 
-# 3. 运行离线 SQL 语义反例校验冒烟
+# SQL 语义反例校验
 .venv/bin/veriagent-semantic-eval smoke --output /tmp/veriagent-semantic-smoke
+
+# 全部离线测试
+.venv/bin/python -B -m pytest -c pytest.ini -q -p no:cacheprovider tests
 ```
 
-### 可选：启动只读 MCP Server（stdio）
+### 本地启动 VeriAgent Studio
 
-准备好本地 DuckDB 后（参见 [本地 API 快速上手](docs/local_api_quickstart.md)），可直接接入任意 MCP Host：
+完成上面的环境安装后，配置本机 `.env`，按 [.env.example](.env.example) 填写模型端点和 API Key。请勿提交密钥；实际模型调用需要相应服务可用并产生用量。
 
-```python
-import asyncio
-from veriagent.mcp_server.client import connect_stdio
+```bash
+# 构建前端（需要 Node.js 与 npm）
+cd frontend && npm ci && npm run build && cd ..
 
-async def main():
-    async with connect_stdio() as client:
-        print([t.name for t in (await client.list_tools()).tools])
-        reply = await client.call_tool("execute_readonly_sql", {"sql": "SELECT count(*) FROM orders"})
-        print(reply.structuredContent)
-
-asyncio.run(main())
+# 后端同时托管前端
+.venv/bin/python -m veriagent.api --host 127.0.0.1 --port 8088
 ```
+
+浏览器打开 [http://127.0.0.1:8088](http://127.0.0.1:8088)，上传自己的数据文件即可开始。操作说明见 [Studio 与多轮对话](docs/multi_turn_conversation.md)、[产品笔记](docs/studio_product_notes.md)。若需接入已有 MCP Host，参考 [MCP 工具调用](docs/tool_calling_smoke.md)；模型配置见 [本机 API 说明](docs/local_api_quickstart.md)。
 
 ---
 
-## 仓库结构与文档索引
+## 实验边界与开源复现
+
+- **准确率与覆盖率同时看**：Pass@k 是候选上限；绿灯静默错误为零的结果仅适用于报告中的有限样本和配置，不代表任意输入。多路采样增加推理成本，减少专家调用比例也不直接等于节约总体成本。
+- **泛化仍需更大样本**：目前有独立 SaaS 24 题、多轮 46 轮及归因 15 题的专项实证；Olist 主集反复用于研发，仍需全新验收集与更丰富现实数据。
+- **不回避负结果**：自主工具循环在当前 8B 设置下不如固定流程；早期外部经验记忆、Schema Recovery、Semantic Verifier 经消融后默认关闭或仅作诊断。
+- **当前为开源研究型、本地使用系统**，并非规模化企业 SaaS。已有完整离线测试和公开精选报告；原始 GPU Trace、完整 DuckDB 数据及 LoRA 权重未全部随仓库发布。
+
+---
+
+## 仓库结构与深入阅读
 
 ```text
 veriagent/
-├── core/                  # Kernel L0：ID/哈希/版本、7 大契约、AST SQL 沙箱、flock 存储、Trace、7 集防污染
-├── data_agent/            # Plane 1：在线执行与独立可验证交付
-│   ├── runtime/           # AgentRuntime 状态机、RecoveryManager、ContextAssembler
-│   ├── verification/      # VerificationPipeline (L1–L4)、L2/L3 校验器、ConsensusRouter
-│   ├── conversation/      # 多轮意图路由、前置歧义澄清、证据复用、会话持久化与变更追踪
-│   ├── diagnostics/       # What → Why 四步可验证归因引擎（LMDI-I / Kitagawa-Mix + 受控下钻 + L4 护栏）
-│   ├── workspace/         # 异构数据接入（CSV/XLSX/Parquet/DuckDB）、画像缓存、冷启动指标草案与指标契约库
-│   ├── harness/           # Harness v3：AST 审核回执、子进程基数探针、通用运行时与离线评测
-│   ├── runner/            # minimal_runner、原生 tool_calling 与增强末答（含多行/正文）校验
-│   ├── tools/             # ToolRegistry (版本/权限)、指标检索、只读 SQL 与关联检查
-│   ├── llm/               # OpenAI 兼容客户端（重试/generate_text/成本估算）与结构化提示词
-│   └── memory/            # [FROZEN] 历史经验记忆消融对照模块（默认关闭）
-├── api/ & frontend/       # VeriAgent Studio：加固 FastAPI SSE/归因/反馈治理 API 与 Vue 交互工作台（一键澄清 / 指标草案 / 四步归因 / BadCase 治理面板）
-├── mcp_server/            # 独立只读 stdio MCP Server（支持 --enable-rag 与 --workspace-id）
-├── evaluation/            # Plane 2：evaluation/core 统计底座、BenchmarkRegistry、v1/v2 基准、多轮 30 金标与回归 Diff
-├── llm_judge/             # CoT-First 领域无关裁判、换序位置校准、ECE/Brier 校准与 4 态决策器
-├── governance/            # Plane 3：两级故障分类、TraceAnalyzer、SQL AST-Diff RCA、FixRouter、BadCaseStore、ExperimentRegistry
-├── post_training/         # 6 道硬入池门槛（admission.py）、声明式 Runner（runner.py）、AST 去污染与历史 v1/v2 流水线
-├── configs/               # 模型端点/单价/默认运行配置与 4090 / A100 LoRA 训练配置
-├── scripts/data_agent/    # 基准评测（--resume）、回归门禁（--fail-on-regression）、裁判与上卡脚本
-├── reports/               # 精选公开实验报告与 v1/v2 双口径对账报告
-├── assets/                # 论文级实验可视化图表
-├── docs/                  # Kernel+3-Plane 架构说明、冻结模块清单、Post-training 复盘与 Harness v3 手册
-└── tests/                 # 385 项离线单元测试与架构边界静态校验（GitHub Actions 持续验证）
+├── core/             # Kernel：契约、SQL 沙箱、存储、Trace、防污染
+├── data_agent/       # Runtime、会话、归因、Workspace、校验和工具
+├── api/ & frontend/  # FastAPI + Vue 3 Studio
+├── mcp_server/       # 独立只读 MCP Server
+├── evaluation/       # Benchmark、确定性评分、统计与回归
+├── llm_judge/        # 裁判与校准
+├── governance/      # RCA、FixRouter、BadCase 与实验治理
+├── post_training/   # 数据准入、SFT/DPO/RPO 数据与训练流程
+├── configs/ & scripts/  # 实验配置与执行脚本
+├── reports/ & docs/  # 实验报告、架构与历史记录
+└── tests/            # 离线及模块边界测试
 ```
 
-### 延伸阅读
-
-- [VeriAgent Studio 异构数据工作台与多轮对话架构（docs/multi_turn_conversation.md）](docs/multi_turn_conversation.md)
-- [产品定位、用户试用反馈与演进备忘（docs/studio_product_notes.md）](docs/studio_product_notes.md)
-
-- **项目故事与架构**：[人话版项目故事](docs/story.md) · [Kernel + 三平面系统架构](docs/architecture.md) · [冻结/遗留模块治理清单](docs/legacy_modules.md) · [工程流程图](docs/veriagent-map.md) · [本地 API 与环境配置](docs/local_api_quickstart.md)
-- **核心实验报告**：[公开实验报告汇总目录](reports/README.md) · [v1 vs v2 双口径对账](reports/catalog_v1_vs_v2_reconciliation.md) · [二期 Post-Training 完整复盘](docs/post_training_report.md) · [Harness v3 可验证交付手册](docs/harness_v3.md)
-- **专项评测与消融**：[MCP 原生工具对比](docs/tool_calling_smoke.md) · [本地混合 RAG 归因](docs/metric_rag_evaluation.md) · [外部经验记忆专项](docs/archive/challenge_evaluation.md) · [Schema Recovery 评测](docs/archive/schema_recovery_v0_evaluation.md) · [Semantic Verifier v2 评测](docs/archive/semantic_verifier_v2_evaluation.md) · [支付资格契约评测](docs/archive/payment_qualification_contract_evaluation.md)
-
----
+| 想了解什么 | 阅读入口 |
+|---|---|
+| 项目为什么做、最初踩了哪些坑 | [小姜的项目故事](docs/story.md) |
+| 系统设计与模块调用关系 | [架构设计](docs/architecture.md) · [工程地图](docs/veriagent-map.md) |
+| Studio、对话和业务接入 | [产品笔记](docs/studio_product_notes.md) · [多轮对话](docs/multi_turn_conversation.md) |
+| 实验方法、数据与历史结果 | [实验总览](reports/experiment_overview.md) · [专项报告清单](reports/README.md) |
+| 后训练及风险分流机制 | [Post-training 报告](docs/post_training_report.md) · [Harness 手册](docs/harness_v3.md) |
 
 ## License
 
-本项目采用 [MIT License](LICENSE) 开源。
+[MIT License](LICENSE).
